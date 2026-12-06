@@ -200,7 +200,10 @@ is watched live and merged over it, so you can override fields, add entries, or 
 guards, `toggle` checkboxes, `aliases`, and built-in `internal` actions (pickers, clipboard, shell
 toggles, power actions via `SessionManager`).
 
-`Update > Caelestia` runs `caelestia update` in a new terminal window using your configured terminal.
+`Update > Caelestia` runs `~/.local/bin/caelestia-shell-update --noconfirm` in your configured
+terminal. The updater from [RG-IL's dotfiles](https://github.com/RG-IL/dotfiles/tree/linux) upgrades
+Arch and AUR packages, fast-forwards this fork's `daily` branch, rebuilds the shell, and restarts it.
+The daily shell loads source changes when it restarts after a successful build.
 
 The speed test and Wi-Fi QR overlay cards blur what's behind them when Hyprland is told to blur their
 (card-sized) layer surfaces. Since the cards live on their own layer surfaces, the fullscreen input
