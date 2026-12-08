@@ -201,9 +201,9 @@ guards, `toggle` checkboxes, `aliases`, and built-in `internal` actions (pickers
 toggles, power actions via `SessionManager`).
 
 `Update > Caelestia` runs `~/.local/bin/caelestia-shell-update --noconfirm` in your configured
-terminal. The updater from [RG-IL's dotfiles](https://github.com/RG-IL/dotfiles/tree/linux) upgrades
-Arch and AUR packages, fast-forwards this fork's `daily` branch, rebuilds the shell, and restarts it.
-The daily shell loads source changes when it restarts after a successful build.
+terminal. The updater from [RG-IL's dotfiles](https://github.com/RG-IL/dotfiles/tree/linux) checks
+for a stable release, runs the official package update, and prepares a local shell build.
+Run `caelestia-shell-pr` when you want to activate the prepared build and restart.
 
 The speed test and Wi-Fi QR overlay cards blur what's behind them when Hyprland is told to blur their
 (card-sized) layer surfaces. Since the cards live on their own layer surfaces, the fullscreen input
