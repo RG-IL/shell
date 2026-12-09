@@ -31,6 +31,7 @@ Item {
     readonly property alias count: listView.count
 
     property bool isCategoryChange: false
+    property bool selectAfterRefresh: false
     property alias deletedItemIndex: listView.deletedItemIndex
     property string previousCategory: "all"
     property var pendingModelUpdate: null
@@ -79,7 +80,7 @@ Item {
     function filterAndSortItems(): var {
         const pattern = new RegExp("^" + GlobalConfig.launcher.actionPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "clipboard\\s*", "i");
         const query = root.search.text.replace(pattern, "").trim();
-        let items = Clipboard.history;
+        let items = Clipboard.history.slice();
 
         if (root.activeCategory === "images") {
             items = items.filter(item => item.isImage);
@@ -104,26 +105,33 @@ Item {
     }
 
     function updateModel(): void {
-        model.values = root.filterAndSortItems();
+        if (!root.selectAfterRefresh)
+            model.values = root.filterAndSortItems();
     }
 
-    function selectFirstItem(): void {
+    function selectItem(index: int): void {
         listView.hoveredItem = null;
         listView.lastInteraction = "keyboard";
-        if (listView.count > 0) {
-            listView.currentIndex = 0;
-            listView.positionViewAtBeginning();
+        if (index >= 0 && index < listView.count) {
+            listView.currentIndex = index;
+            listView.positionViewAtIndex(index, ListView.Contain);
         }
+    }
+
+    function refreshSelection(): void {
+        root.selectAfterRefresh = true;
+        root.pendingModelUpdate = null;
+        root.isCategoryChange = false;
+        listView.hoveredItem = null;
+        listView.lastInteraction = "keyboard";
+        model.values = [];
+        Clipboard.refresh();
     }
 
     implicitWidth: Tokens.sizes.launcher.itemWidth
     implicitHeight: toolbarBg.height + listView.implicitHeight + Tokens.spacing.small
 
-    Component.onCompleted: {
-        Clipboard.refresh();
-        updateModel();
-        selectFirstItem();
-    }
+    Component.onCompleted: root.refreshSelection()
 
     StyledRect {
         id: toolbarBg
@@ -351,7 +359,7 @@ Item {
         highlightRangeMode: ListView.ApplyRange
 
         onCountChanged: if (count > 0 && currentIndex < 0)
-            root.selectFirstItem()
+            root.selectItem(0)
 
         onHoveredItemChanged: if (!hoveredItem)
             lastInteraction = "keyboard"
@@ -414,7 +422,15 @@ Item {
 
     Connections {
         function onHistoryChanged(): void {
+            const selectNewest = root.selectAfterRefresh;
+            root.selectAfterRefresh = false;
             root.updateModel();
+            if (selectNewest) {
+                const items = model.values;
+                const newest = items.reduce((best, item, index) => best < 0 || item.index < items[best].index ? index : best, -1);
+                listView.forceLayout();
+                root.selectItem(newest);
+            }
         }
 
         target: Clipboard
@@ -423,7 +439,7 @@ Item {
     Connections {
         function onLauncherChanged(): void {
             if (root.screenState.launcher)
-                root.selectFirstItem();
+                root.refreshSelection();
         }
 
         target: root.screenState
@@ -439,7 +455,7 @@ Item {
 
     Connections {
         function onActiveCategoryChanged(): void {
-            if (root.previousCategory !== root.activeCategory && root.search.text.startsWith(GlobalConfig.launcher.actionPrefix + "clipboard")) {
+            if (!root.selectAfterRefresh && root.previousCategory !== root.activeCategory && root.search.text.startsWith(GlobalConfig.launcher.actionPrefix + "clipboard")) {
                 if (categoryChangeAnimation.running) {
                     categoryChangeAnimation.stop();
                     listView.opacity = 1;
@@ -483,7 +499,7 @@ Item {
                     model.values = root.pendingModelUpdate;
                     root.pendingModelUpdate = null;
                     if (root.isCategoryChange) {
-                        root.selectFirstItem();
+                        root.selectItem(0);
                         root.isCategoryChange = false;
                     }
                 }
