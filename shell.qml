@@ -46,16 +46,12 @@ ShellRoot {
     Drawers {}
     AreaPicker {}
     MenuOverlays {}
-    Lock {
-        id: lock
-    }
+    Lock {}
 
     // Daemons
     Shortcuts {}
     BatteryMonitor {}
     GameMode {}
     IdleInhibit {}
-    IdleMonitors {
-        lock: lock
-    }
+    IdleMonitors {}
 }
