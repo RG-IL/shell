@@ -5,6 +5,8 @@
 
 set -euo pipefail
 
+BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$BIN_DIR/menu-desktop-entry"
 ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
 
 safe_icon_name() {
@@ -73,6 +75,7 @@ if (( $# < 3 )); then
     APP_URL="https://$APP_URL"
   fi
 
+  desktop_target webapp
   # Try to fetch the site's icon automatically first.
   mkdir -p "$ICON_DIR"
   ICON_VALUE=$(safe_icon_name "$APP_NAME")
@@ -96,6 +99,7 @@ else
   CUSTOM_EXEC="${4:-}" # Optional custom exec command
   MIME_TYPES="${5:-}"  # Optional mime types
   INTERACTIVE_MODE=false
+  desktop_target webapp
 fi
 
 # Ensure valid execution
@@ -112,6 +116,7 @@ if [[ $APP_NAME == *[/]* || $APP_NAME == *$'\n'* ]]; then
   exit 1
 fi
 
+[[ $APP_URL != *[[:cntrl:]]* && $ICON_REF != *[[:cntrl:]]* && $MIME_TYPES != *[[:cntrl:]]* ]] || exit 1
 if [[ -z $ICON_REF ]]; then
   ICON_VALUE=$(safe_icon_name "$APP_NAME")
   mkdir -p "$ICON_DIR"
@@ -136,39 +141,32 @@ else
   ICON_VALUE=$(icon_name_from_ref "$ICON_REF")
 fi
 
-BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-EXEC_COMMAND="$CUSTOM_EXEC"
-if [[ -z $EXEC_COMMAND ]]; then
+if [[ -z $CUSTOM_EXEC ]]; then
   DESKTOP_HELPER=$("$BIN_DIR/menu-desktop-launch" --install)
-  EXEC_COMMAND="$DESKTOP_HELPER webapp $APP_URL"
+  URL_ARG=$("$BIN_DIR/menu-desktop-launch" --quote "$APP_URL")
+  EXEC_COMMAND="$DESKTOP_HELPER webapp $URL_ARG"
+else
+  EXEC_COMMAND=$(desktop_command "$CUSTOM_EXEC")
 fi
 
-# Create application .desktop file
-DESKTOP_FILE="$HOME/.local/share/applications/$APP_NAME.desktop"
-mkdir -p "$(dirname "$DESKTOP_FILE")"
-
-cat >"$DESKTOP_FILE" <<EOF
+{
+  cat <<EOF
 [Desktop Entry]
 Version=1.0
 Name=$APP_NAME
-Comment=$APP_NAME
 Exec=$EXEC_COMMAND
 Terminal=false
 Type=Application
 Icon=$ICON_VALUE
 StartupNotify=true
 EOF
-
-if [[ -z $CUSTOM_EXEC ]]; then
-  printf 'X-Caelestia-Menu-Launcher=webapp\n' >> "$DESKTOP_FILE"
-fi
-
-# Add mime types if provided
-if [[ -n $MIME_TYPES ]]; then
-  echo "MimeType=$MIME_TYPES" >>"$DESKTOP_FILE"
-fi
-
-chmod +x "$DESKTOP_FILE"
+  if [[ -z $CUSTOM_EXEC ]]; then
+    printf 'X-Caelestia-Menu-Launcher=webapp\n'
+  fi
+  if [[ -n $MIME_TYPES ]]; then
+    printf 'MimeType=%s\n' "$MIME_TYPES"
+  fi
+} | publish_desktop
 
 # Refresh the menu's Remove conditions so the new app shows up immediately.
 qs -c caelestia ipc call menu refresh &>/dev/null || true

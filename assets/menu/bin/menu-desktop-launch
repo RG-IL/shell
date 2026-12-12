@@ -32,6 +32,12 @@ desktop_arg() {
   printf '%s\n' "$value"
 }
 
+if [[ ${1:-} == --quote ]]; then
+  [[ $# == 2 && $2 != *[[:cntrl:]]* ]] || exit 1
+  desktop_arg "$2"
+  exit
+fi
+
 if [[ ${1:-} == --install ]]; then
   if [[ ! -x $user_helper ]] && ! find_helper >/dev/null; then
     # A shell launched by an explicit path may have no named configuration.

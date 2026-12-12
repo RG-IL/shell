@@ -1,0 +1,58 @@
+#!/bin/bash
+# Shared desktop entry validation and atomic publication for the two installers.
+desktop_target() {
+  local kind=$1
+  [[ -n $APP_NAME && $APP_NAME != *[[:cntrl:]/]* ]] || return 1
+  DESKTOP_FILE="$HOME/.local/share/applications/$APP_NAME.desktop"
+  mkdir -p "$(dirname "$DESKTOP_FILE")"
+  command -v desktop-file-validate >/dev/null || {
+    echo 'Install desktop-file-utils to validate shortcuts.' >&2
+    return 1
+  }
+  ORIGINAL=""
+  if [[ -e $DESKTOP_FILE || -L $DESKTOP_FILE ]]; then
+    [[ -f $DESKTOP_FILE && ! -L $DESKTOP_FILE ]] || return 1
+    ORIGINAL=$(sha256sum < "$DESKTOP_FILE")
+    local label='an unrelated shortcut'
+    if grep -Fxq "X-Caelestia-Menu-Launcher=$kind" "$DESKTOP_FILE"; then
+      label="your existing $kind shortcut"
+    fi
+    [[ -t 0 ]] && gum confirm "Replace $label ($APP_NAME)?" || {
+      echo 'Existing shortcut preserved.' >&2
+      return 1
+    }
+  fi
+}
+
+desktop_command() {
+  local parts
+  parts=$(python3 - "$1" <<'PY'
+import shlex, sys
+args = shlex.split(sys.argv[1])
+if not args or any(not a.isprintable() for a in args):
+    sys.exit("Invalid launch command")
+for arg in args:
+    print(arg)
+PY
+  ) || return 1
+  local arg separator=''
+  while IFS= read -r arg; do
+    printf '%s%s' "$separator" "$("$BIN_DIR/menu-desktop-launch" --quote "$arg")"
+    separator=' '
+  done <<< "$parts"
+}
+
+publish_desktop() (
+  local tmp
+  tmp=$(mktemp --suffix=.desktop "$(dirname "$DESKTOP_FILE")/.caelestia-XXXXXXXX")
+  trap 'rm -f -- "$tmp"' EXIT
+  cat > "$tmp"
+  desktop-file-validate "$tmp"
+  chmod 755 "$tmp"
+  if [[ -n $ORIGINAL ]]; then
+    [[ ! -L $DESKTOP_FILE && $(sha256sum < "$DESKTOP_FILE") == "$ORIGINAL" ]] || exit 1
+    mv -T "$tmp" "$DESKTOP_FILE"
+  else
+    ln -T "$tmp" "$DESKTOP_FILE"
+  fi
+)

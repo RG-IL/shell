@@ -60,8 +60,10 @@ if [[ $APP_NAME == *[/]* || $APP_NAME == *$'\n'* ]]; then
   exit 1
 fi
 
-DESKTOP_FILE="$HOME/.local/share/applications/$APP_NAME.desktop"
-mkdir -p "$(dirname "$DESKTOP_FILE")"
+source "$BIN_DIR/menu-desktop-entry"
+desktop_target tui
+[[ $ICON_REF != *[[:cntrl:]]* ]] || exit 1
+APP_EXEC=$(desktop_command "$APP_EXEC")
 
 if [[ $ICON_REF =~ ^https?:// ]]; then
   ICON_VALUE=$(safe_icon_name "$APP_NAME")
@@ -80,11 +82,10 @@ fi
 APP_CLASS="TUI.$(safe_icon_name "$APP_NAME")"
 DESKTOP_HELPER=$("$BIN_DIR/menu-desktop-launch" --install)
 
-cat >"$DESKTOP_FILE" <<EOF
+publish_desktop <<EOF
 [Desktop Entry]
 Version=1.0
 Name=$APP_NAME
-Comment=$APP_NAME
 Exec=$DESKTOP_HELPER tui --app-id=$APP_CLASS $APP_EXEC
 X-Caelestia-Menu-Launcher=tui
 Terminal=false
@@ -92,8 +93,6 @@ Type=Application
 Icon=$ICON_VALUE
 StartupNotify=true
 EOF
-
-chmod +x "$DESKTOP_FILE"
 
 qs -c caelestia ipc call menu refresh &>/dev/null || true
 
