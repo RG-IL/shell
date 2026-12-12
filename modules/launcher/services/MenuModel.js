@@ -89,6 +89,43 @@ function shellQuote(value) {
     return `'${String(value ?? "").replace(/'/g, "'\\''")}'`;
 }
 
+function appRows(entries) {
+    return entries.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map(entry => ({
+        type: "app",
+        entry,
+        icon: entry.icon,
+        label: entry.name ?? "",
+        desc: entry.comment ?? entry.genericName ?? ""
+    }));
+}
+
+function conditions(nodes) {
+    const set = new Set();
+    for (const node of nodes) {
+        for (const expr of [node.when, node.checked, node.disabled]) {
+            if (expr)
+                set.add(expr);
+        }
+    }
+    return [...set];
+}
+
+function searchScore(node, needle) {
+    const label = (node.label ?? "").toLowerCase();
+    const leaf = String(node.id).split(".").pop().replace(/[._-]+/g, " ");
+    const name = [label, leaf, ...(node.aliases ?? [])].join(" ").toLowerCase();
+    const description = (node.desc ?? "").toLowerCase().split(/\s+/);
+    if (!needle.split(/\s+/).every(t => name.includes(t) || description.includes(t)))
+        return null;
+    if (label === needle)
+        return String(node.id).includes(".") ? 0 : 2;
+    if (label.startsWith(needle))
+        return 10;
+    if (label.includes(needle))
+        return 30;
+    return name.includes(needle) ? 40 : 60;
+}
+
 if (typeof module !== "undefined") {
     module.exports = {
         parseJsonc: parseJsonc,

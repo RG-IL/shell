@@ -6,11 +6,12 @@ import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
-import qs.components.controls
 import qs.components.containers
+import qs.components.controls
 import qs.services
 import qs.modules.launcher.items
 import qs.modules.launcher.services
+import "services/ClipboardModel.js" as ClipboardModel
 
 // Ported from Caelestia PR #1298's ClipboardList.qml: category tabs over the
 // history rows, an item counter, a clear-all with a confirm dialog, and
@@ -80,28 +81,7 @@ Item {
     function filterAndSortItems(): var {
         const pattern = new RegExp("^" + GlobalConfig.launcher.actionPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "clipboard\\s*", "i");
         const query = root.search.text.replace(pattern, "").trim();
-        let items = Clipboard.history.slice();
-
-        if (root.activeCategory === "images") {
-            items = items.filter(item => item.isImage);
-        } else if (root.activeCategory === "misc") {
-            items = items.filter(item => !item.isImage);
-        }
-
-        if (query) {
-            const lowerQuery = query.toLowerCase();
-            items = items.filter(item => item.content.toLowerCase().includes(lowerQuery));
-        }
-
-        items.sort((a, b) => {
-            if (a.isPinned && !b.isPinned)
-                return -1;
-            if (!a.isPinned && b.isPinned)
-                return 1;
-            return a.index - b.index;
-        });
-
-        return items;
+        return ClipboardModel.visibleItems(Clipboard.history, root.activeCategory, query);
     }
 
     function updateModel(): void {
@@ -427,7 +407,7 @@ Item {
             root.updateModel();
             if (selectNewest) {
                 const items = model.values;
-                const newest = items.reduce((best, item, index) => best < 0 || item.index < items[best].index ? index : best, -1);
+                const newest = ClipboardModel.newestIndex(items);
                 listView.forceLayout();
                 root.selectItem(newest);
             }

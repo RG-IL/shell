@@ -1,0 +1,52 @@
+// Run with node --test tests/launcher.cjs. No session, network, or clipboard required.
+const {test} = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+
+function load(name) {
+    const scope = {};
+    const file = __dirname + "/../modules/launcher/services/" + name + ".js";
+    vm.runInNewContext(fs.readFileSync(file, "utf8"), scope, {filename: file});
+    return scope;
+}
+const menu = load("MenuModel");
+const clip = load("ClipboardModel");
+const picker = load("PickerLayout");
+
+test("apps provider receives submenu searches and keeps original entries", () => {
+    const app = {name: "Zen", genericName: "Browser"};
+    const results = menu.appRows([app]);
+    assert.equal(results[0].entry, app);
+    assert.equal(results[0].desc, "Browser");
+    assert.equal(menu.appRows([]).length, 0);
+    const tree = menu.parseJsonc(fs.readFileSync(__dirname + "/../assets/menu/menu.jsonc", "utf8"));
+    assert.equal(tree.apps.provider, "apps");
+    assert.equal(menu.mergeTrees(tree, {apps: {label: "Programs"}}).apps.provider, "apps");
+    assert.equal(menu.searchScore({id:"power.off", label:"Power off", aliases:["halt"]}, "halt"), 40);
+    assert.equal(menu.searchScore({id:"power.off", label:"Power off"}, "sleep"), null);
+});
+test("pins stay first, newest visible clipboard entry gets focus", () => {
+    const history = ["5\tnew text", "4\t[[ binary data 8 KiB png 4x4 ]]", "3\tpin"].map((line,i) => clip.parse(line,i,["3"]));
+    const rows = clip.visibleItems(history, "all", "");
+    assert.equal(rows[0].id, "3");
+    assert.equal(rows[clip.newestIndex(rows)].id, "5");
+    assert.equal(history[0].id, "5");
+    assert.equal(clip.visibleItems(history, "images", "")[0].mime, "image/png");
+    assert.equal(clip.visibleItems(history, "misc", "NEW").length, 1);
+    assert.equal(clip.newestIndex(clip.visibleItems(history, "all", "missing")), -1);
+    assert.equal(clip.deletable(history, "all").map(i=>i.id).join(), "5,4");
+    assert.equal(clip.deletable(history, "images").map(i=>i.id).join(), "4");
+});
+test("remote preview needs consent and only accepts web links", () => {
+    for (const url of ["file:///tmp/image.png","data:image/png,xyz","javascript:noop","https://a b"])
+        assert.equal(clip.remoteImage(url), false);
+    assert.equal(clip.remoteImage("https://example.org/x.png"), true);
+    assert.equal(clip.parse("1\thttps://example.org/x.png",0,[]).hasImageUrl,true);
+});
+test("empty picker results have no header or spacer rows", () => {
+    assert.equal(picker.layout([{title:"No results",items:[]}], 4).rows.length,0);
+    const grid = picker.layout([{id:"first",title:"Group",items:[1,2,3]}],2);
+    assert.equal(grid.rowOf.join(), "1,1,2");
+    assert.equal(grid.flat.length,3);
+});

@@ -7,6 +7,7 @@ import Quickshell.Io
 import Caelestia
 import Caelestia.I18n
 import qs.components
+import "ClipboardModel.js" as ClipboardModel
 
 // Ported from Caelestia PR #1298's services/Clipboard.qml. The pinned list
 // lives in a small JSON side-file instead of LauncherConfig, which is
@@ -110,10 +111,8 @@ Singleton {
     function openItem(item: var): void {
         let target = "";
         if (item.isImage) {
-            target = `/tmp/caelestia-clipboard-${item.id}.png`;
-            const escapedId = item.id.replace(/'/g, "'\\''");
-            openProcess.command = ["sh", "-c", `printf '%s\\t' '${escapedId}' | cliphist decode > '${target}'; xdg-open '${target}'`];
-            openProcess.running = true;
+            if (!openProcess.running)
+                openProcess.exec([`${Quickshell.shellDir}/assets/menu/bin/menu-clipboard-image`, "open", String(item.id), item.mime.slice(6)]);
             return;
         } else if (item.imageUrl) {
             target = item.imageUrl;
@@ -125,12 +124,19 @@ Singleton {
             Toaster.toast(Tr.tr("Nothing to open"), Tr.tr("Plain text entries can only be copied or pasted"), "info");
             return;
         }
-        Quickshell.execDetached(["sh", "-c", `xdg-open '${target.replace(/'/g, "'\\''")}'`]);
+        if (/^https?:\/\//i.test(target))
+            Quickshell.execDetached(["xdg-open", target]);
     }
 
     function deleteItem(item: var): void {
-        const escapedId = item.id.replace(/'/g, "'\\''");
-        deleteProcess.command = ["sh", "-c", `printf '%s' '${escapedId}' | cliphist delete`];
+        deleteEntries([item.id]);
+    }
+
+    function deleteEntries(ids: list<string>): void {
+        if (deleteProcess.running || !ids.length || !ids.every(id => /^[0-9]+$/.test(id)))
+            return;
+        // One batch, limited to the selected snapshot. A concurrent copy survives.
+        deleteProcess.ids = ids;
         deleteProcess.running = true;
     }
 
@@ -147,57 +153,13 @@ Singleton {
     }
 
     function clearAll(category: string): void {
-        const itemsToDelete = root.history.filter(item => {
-            if (item.isPinned)
-                return false;
-            if (category === "images")
-                return item.isImage;
-            if (category === "misc")
-                return !item.isImage;
-            return true;
-        });
-
+        const itemsToDelete = ClipboardModel.deletable(root.history, category);
         if (itemsToDelete.length === 0) {
             Toaster.toast(Tr.tr("Nothing to clear"), Tr.tr("No non-pinned items in this category"), "info");
             return;
         }
 
-        const deleteCommands = itemsToDelete.map(item => {
-            const escapedId = item.id.replace(/'/g, "'\\''");
-            return `printf '%s' '${escapedId}' | cliphist delete`;
-        }).join('; ');
-
-        deleteProcess.command = ["sh", "-c", deleteCommands];
-        deleteProcess.running = true;
-
-        const categoryName = category === "all" ? Tr.tr("All") : category === "images" ? Tr.tr("Images") : Tr.tr("Misc");
-        const count = itemsToDelete.length;
-        Toaster.toast(Tr.tr("Clipboard cleared"), Tr.tr("%1 %2 item(s) deleted (pinned items preserved)").arg(count).arg(categoryName.toLowerCase()), "delete_sweep");
-    }
-
-    function parseClipboardItem(line: string, index: int): var {
-        const parts = line.split('\t');
-        const id = parts[0] || "";
-        const content = parts.slice(1).join('\t') || line;
-        const isImage = content.includes("[[ binary data");
-        const hasHtmlImage = !isImage && content.includes("<img");
-        const isDirectImageUrl = !isImage && !hasHtmlImage && content.match(/^https?:\/\/.*\.(png|jpg|jpeg|gif|webp|bmp)/i);
-        // cliphist previews images as "[[ binary data 310 KiB png 1359x675 ]]"
-        // — the format is the extension, not a mime type.
-        const mime = isImage ? `image/${content.match(/\[\[\s*binary data.*?\s(png|jpe?g|gif|webp|bmp)/i)?.[1]?.toLowerCase() ?? "png"}` : "";
-
-        return {
-            id: id,
-            content: content,
-            preview: isImage ? `${mime.replace("image/", "")} image` : content.substring(0, 100),
-            mime: mime,
-            isPinned: root.pinnedItems.includes(id),
-            isImage: isImage,
-            imageUrl: isDirectImageUrl ? content.trim() : "",
-            hasImageUrl: hasHtmlImage || isDirectImageUrl,
-            needsDecodeForUrl: hasHtmlImage,
-            index: index
-        };
+        deleteEntries(itemsToDelete.map(item => item.id));
     }
 
     Component.onCompleted: {
@@ -223,7 +185,7 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 if (text) {
-                    root.history = text.trim().split('\n').map((line, index) => root.parseClipboardItem(line, index));
+                    root.history = text.trim().split('\n').map((line, index) => ClipboardModel.parse(line, index, root.pinnedItems));
                 } else {
                     // Empty clipboard - clear history
                     root.history = [];
@@ -304,13 +266,31 @@ Singleton {
     Process {
         id: openProcess
 
-        stdout: StdioCollector {}
+        onExited: code => { // qmllint disable signal-handler-parameters
+            if (code !== 0)
+                Toaster.toast(Tr.tr("Open failed"), Tr.tr("Could not open clipboard image"), "error");
+        }
     }
 
     Process {
         id: deleteProcess
 
-        stdout: StdioCollector {}
-        onExited: root.refresh() // qmllint disable signal-handler-parameters
+        property list<string> ids: []
+
+        command: ["cliphist", "delete"]
+        stdinEnabled: true
+
+        onStarted: {
+            write(ids.join("\n") + "\n");
+            stdinEnabled = false;
+        }
+        onExited: code => { // qmllint disable signal-handler-parameters
+            stdinEnabled = true;
+            root.refresh();
+            if (code !== 0)
+                Toaster.toast(Tr.tr("Delete failed"), Tr.tr("Some clipboard entries may remain"), "error");
+            else
+                Toaster.toast(Tr.tr("Clipboard updated"), Tr.tr("%1 item(s) deleted").arg(ids.length), "delete_sweep");
+        }
     }
 }

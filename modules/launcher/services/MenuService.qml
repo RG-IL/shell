@@ -176,14 +176,7 @@ Singleton {
             switch (node.provider) {
             case "apps":
                 {
-                    const apps = Apps.search(q).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
-                    return apps.map(e => ({
-                                type: "app",
-                                entry: e,
-                                icon: e.icon,
-                                label: e.name ?? "",
-                                desc: e.comment ?? e.genericName ?? ""
-                            }));
+                    return MenuModel.appRows(Apps.search(q));
                 }
             case "schemes":
                 {
@@ -264,27 +257,6 @@ Singleton {
                 id: node.id
             }
         ];
-    }
-
-    function leafToken(id: string): string {
-        return (String(id).split(".").pop() ?? "").replace(/[._-]+/g, " ");
-    }
-
-    function nameText(node: var): string {
-        return [node.label ?? "", leafToken(node.id), (node.aliases ?? []).join(" ")].join(" ").toLowerCase();
-    }
-
-    function baseScore(node: var, needle: string): real {
-        const label = (node.label ?? "").toLowerCase();
-        if (label === needle)
-            return String(node.id).split(".").length > 1 ? 0 : 2;
-        if (label.startsWith(needle))
-            return 10;
-        if (label.includes(needle))
-            return 30;
-        if (root.nameText(node).includes(needle))
-            return 40;
-        return 60;
     }
 
     function parentPathFor(id: string): string {
@@ -372,7 +344,6 @@ Singleton {
             return rows;
         }
 
-        const terms = needle.split(/\s+/).filter(t => t !== "");
         const fid = route.split("/").join(".");
         const results = [];
         let order = 0;
@@ -386,12 +357,11 @@ Singleton {
         function visit(n: var): void {
             if (!root.condPasses(n.when))
                 return;
-            const nt = root.nameText(n);
-            const descWords = (n.desc ?? "").toLowerCase().split(/\s+/).filter(w => w !== "");
-            if (!terms.every(t => nt.includes(t) || descWords.includes(t)))
+            const score = MenuModel.searchScore(n, needle);
+            if (score === null)
                 return;
             const isSection = !!n.provider || root.childrenOf(n.id).length > 0;
-            const s = root.baseScore(n, needle) + (isSection ? -2 : 0);
+            const s = score + (isSection ? -2 : 0);
             const depth = String(n.id).split(".").length - 1;
             const path = root.parentPathFor(n.id);
             let row;
@@ -596,17 +566,7 @@ Singleton {
     }
 
     function evalConds(force = false): void {
-        const set = new Set();
-        for (const n of root.rootChildren()) {
-            if (n.when)
-                set.add(n.when);
-            if (n.checked)
-                set.add(n.checked);
-            if (n.disabled)
-                set.add(n.disabled);
-        }
-
-        const conds = [...set];
+        const conds = MenuModel.conditions(root.rootChildren());
         if (conds.length === 0)
             return;
 

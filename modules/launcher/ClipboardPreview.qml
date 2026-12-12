@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Io
 import Caelestia
 import Caelestia.Config
@@ -25,6 +26,8 @@ Item {
     readonly property bool hasImage: source.hasImage && !imageLoadError
     readonly property string imageSource: source.source
 
+    readonly property string imageHelper: `${Quickshell.shellDir}/assets/menu/bin/menu-clipboard-image`
+
     readonly property real rounding: Config.border.rounding
 
     property real lastValidHeight: 0
@@ -33,6 +36,9 @@ Item {
         if (!shouldShow || !hasImage) {
             return 0;
         }
+
+        if (source.needsApproval)
+            return 130;
 
         // implicitWidth/Height are the loaded image's intrinsic size;
         // sourceSize is never set here, so it would read 0 forever.
@@ -73,6 +79,29 @@ Item {
     }
 
     Process {
+        id: createGrab
+
+        property var selected
+
+        command: [root.imageHelper, "create"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const path = text.trim();
+                const item = createGrab.selected;
+                if (!path)
+                    return;
+                if (root.currentItem?.modelData !== item || !previewImage.grabToImage(result => {
+                    if (root.currentItem?.modelData === item && result.saveToFile(path))
+                        copyGrabbedImageProcess.exec([root.imageHelper, "copy", path]);
+                    else
+                        Quickshell.execDetached(["rm", "-f", "--", path]);
+                }))
+                    Quickshell.execDetached(["rm", "-f", "--", path]);
+            }
+        }
+    }
+
+    Process {
         id: copyGrabbedImageProcess
 
         onExited: (exitCode, exitStatus) => { // qmllint disable signal-handler-parameters
@@ -101,11 +130,11 @@ Item {
         Item {
             id: imageContainer
 
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-
             property string displayedSource: ""
             property string pendingSource: ""
+
+            Layout.fillWidth: true
+            Layout.fillHeight: true
 
             onPendingSourceChanged: {
                 if (pendingSource !== "") {
@@ -176,6 +205,26 @@ Item {
                 }
             }
 
+            Column {
+                anchors.centerIn: parent
+                visible: source.needsApproval
+                spacing: Tokens.spacing.small
+
+                StyledText {
+                    width: imageContainer.width - Tokens.padding.large
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    text: source.needsApproval ? Tr.tr("Load image from %1?").arg(source.remoteUrl.split("/")[2]) : ""
+                }
+
+                IconButton {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    icon: "cloud_download"
+                    Accessible.name: Tr.tr("Load remote image")
+                    onClicked: source.approvedFor = source.entry
+                }
+            }
+
             StyledText {
                 anchors.centerIn: parent
                 text: source.loading ? Tr.tr("Loading...") : ""
@@ -209,17 +258,10 @@ Item {
             return data.hasImageUrl === true && root.imageSource !== "" && imageContainer.displayedSource === root.imageSource && previewImage.status === Image.Ready;
         }
         onClicked: {
-            const selected = root.currentItem?.modelData;
-            previewImage.grabToImage(function (result) {
-                if (root.currentItem?.modelData !== selected)
-                    return;
-                const tempPath = "/tmp/quickshell-clipboard-grab-" + Date.now() + ".png";
-                if (result.saveToFile(tempPath)) {
-                    const cmd = `wl-copy < '${tempPath}' --type image/png && rm '${tempPath}'`;
-                    copyGrabbedImageProcess.command = ["sh", "-c", cmd];
-                    copyGrabbedImageProcess.running = true;
-                }
-            });
+            if (createGrab.running || copyGrabbedImageProcess.running)
+                return;
+            createGrab.selected = root.currentItem?.modelData;
+            createGrab.running = true;
         }
     }
 }

@@ -68,6 +68,8 @@ For home-manager, you can also use Caelestia's Home Manager module (explained in
 
 ### Manual installation
 
+The optional web app and TUI shortcut installers use `desktop-file-utils` for validation and Python 3 for command argument parsing.
+
 Dependencies:
 
 - [`caelestia-cli`](https://github.com/caelestia-dots/cli)
@@ -200,10 +202,9 @@ is watched live and merged over it, so you can override fields, add entries, or 
 guards, `toggle` checkboxes, `aliases`, and built-in `internal` actions (pickers, clipboard, shell
 toggles, power actions via `SessionManager`).
 
-`Update > Caelestia` runs `~/.local/bin/caelestia-shell-update --noconfirm` in your configured
-terminal. The updater from [RG-IL's dotfiles](https://github.com/RG-IL/dotfiles/tree/linux) checks
-for a stable release, runs the official package update, and prepares a local shell build.
-Run `caelestia-shell-pr` when you want to activate the prepared build and restart.
+`Update > Caelestia` runs the personal updater from [RG-IL's dotfiles](https://github.com/RG-IL/dotfiles/tree/linux).
+It checks for published daily changes, runs package and Wispr Flow updates, and merges upstream main when a stable release arrives.
+Manual builds wait for activation with `caelestia-shell-pr`.
 
 The speed test and Wi-Fi QR overlay cards blur what's behind them when Hyprland is told to blur their
 (card-sized) layer surfaces. Since the cards live on their own layer surfaces, the fullscreen input
@@ -241,6 +242,16 @@ the menu (`Trigger > Clipboard History`). Requires the `cliphist store` watcher 
 
 Selecting an image entry shows it at full size in a preview panel beside the launcher; disable that
 with `launcher.clipboard.showPreview`, or the whole view with `launcher.clipboard.enabled`.
+
+Copied images preview locally. For remote images, approve the network request in the preview panel.
+Opening an image creates a private runtime file that expires after an hour with a systemd user session.
+Without a user session timer, subsequent image operations sweep expired files.
+
+### Launcher regression tests
+
+Run `node --test tests/launcher.cjs` for search, clipboard selection and picker layout.
+Run `bash tests/launcher-helpers.sh` for shortcut validation and private image handling.
+The helper tests use a temporary home and mock the viewer, shell and clipboard commands.
 
 ## Updating
 

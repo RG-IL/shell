@@ -4,13 +4,17 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Caelestia
+import "services/ClipboardModel.js" as ClipboardModel
 
 Scope {
     id: root
 
     required property var entry
     readonly property bool hasImage: !failed && (entry?.isImage === true || entry?.hasImageUrl === true)
-    readonly property string source: decodedSource || entry?.imageUrl || ""
+    property var approvedFor: null
+    readonly property string remoteUrl: decodedSource || entry?.imageUrl || ""
+    readonly property bool needsApproval: entry?.hasImageUrl === true && ClipboardModel.remoteImage(remoteUrl) && approvedFor !== entry
+    readonly property string source: entry?.isImage ? decodedSource : approvedFor === entry && ClipboardModel.remoteImage(remoteUrl) ? remoteUrl : ""
     property bool loading: false
     property bool failed: false
     property string decodedSource: ""
@@ -48,13 +52,14 @@ Scope {
                     root.decodedSource = `data:${mime};base64,${payload}`;
             } else {
                 const match = output.text.match(/<img[^>]+src\s*=\s*["']([^"']+)["']/i);
-                root.decodedSource = match?.[1] ?? "";
+                root.decodedSource = ClipboardModel.remoteImage(match?.[1] ?? "") ? match[1] : "";
             }
         }
         root.failed = root.decodedSource === "";
     }
 
     onEntryChanged: {
+        approvedFor = null;
         generation += 1;
         decodedSource = "";
         failed = false;

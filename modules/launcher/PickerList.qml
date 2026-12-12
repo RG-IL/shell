@@ -9,6 +9,7 @@ import qs.components.containers
 import qs.components.controls
 import qs.services
 import qs.modules.launcher.items
+import "services/PickerLayout.js" as PickerLayout
 
 // Two independent grids instead of one that gets its rows swapped:
 //  - browse:  the categories. Built from the data only, so typing never touches it. Its scroll position, selection
@@ -47,11 +48,11 @@ Item {
                 items
             });
         }
-        return layout(sections, columns);
+        return PickerLayout.layout(sections, columns);
     }
 
     // Search results are a flat list with no sections
-    readonly property var resultsBuilt: layout(searching ? [
+    readonly property var resultsBuilt: PickerLayout.layout(searching ? [
         {
             id: "results",
             title: "",
@@ -83,46 +84,6 @@ Item {
 
         const i = Math.floor((browse.contentY - browse.originY + 1) / rowHeight);
         return rows[Math.max(0, Math.min(rows.length - 1, i))].group;
-    }
-
-    function layout(sections: var, columns: int): var {
-        const rows = [];
-        const flat = [];
-        const rowOf = [];
-        const starts = {};
-
-        for (const s of sections) {
-            if (s.items.length === 0)
-                continue;
-
-            starts[s.id] = rows.length;
-            if (s.title)
-                rows.push({
-                    kind: "header",
-                    group: s.id,
-                    title: s.title
-                });
-
-            for (let i = 0; i < s.items.length; i += columns) {
-                const row = {
-                    kind: "row",
-                    group: s.id,
-                    start: flat.length,
-                    items: s.items.slice(i, i + columns)
-                };
-                for (let j = 0; j < row.items.length; j++)
-                    rowOf.push(rows.length);
-                rows.push(row);
-                flat.push(...row.items);
-            }
-        }
-
-        return {
-            rows,
-            flat,
-            rowOf,
-            starts
-        };
     }
 
     function move(direction: string): void {
