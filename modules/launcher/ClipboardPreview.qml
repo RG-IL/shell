@@ -101,11 +101,11 @@ Item {
         Item {
             id: imageContainer
 
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-
             property string displayedSource: ""
             property string pendingSource: ""
+
+            Layout.fillWidth: true
+            Layout.fillHeight: true
 
             onPendingSourceChanged: {
                 if (pendingSource !== "") {

@@ -6,8 +6,8 @@ import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
-import qs.components.controls
 import qs.components.containers
+import qs.components.controls
 import qs.services
 import qs.modules.launcher.items
 import qs.modules.launcher.services

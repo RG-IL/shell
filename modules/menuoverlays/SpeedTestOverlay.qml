@@ -147,10 +147,8 @@ Item {
         // fill the screen minus margins). The margins then place the card and
         // pack it toward the top/bottom of the center as other overlay cards
         // open or close.
-        anchors {
-            top: true
-            left: true
-        }
+        anchors.top: true
+        anchors.left: true
 
         implicitWidth: card.width
         implicitHeight: card.height
