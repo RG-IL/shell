@@ -232,12 +232,12 @@ the menu (`Trigger > Clipboard History`). Requires the `cliphist store` watcher 
 
 | Key | Action |
 | --- | --- |
-| `Enter` / click | Paste into the previously focused window |
-| `Shift+Enter` | Copy to clipboard only |
-| `Alt+Enter` | Open the entry (images in the image viewer, URLs in the browser) |
+| `Enter` / `Shift+click` | Copy to the clipboard |
+| `Alt+Enter` / click | Paste into the previously focused window |
+| `Shift+Enter` | Open an image in the image viewer or a URL in the browser |
 | `Delete` | Delete entry |
 | `Shift+Delete` | Clear the current category (with confirmation, pinned entries preserved) |
-| `Alt+P` | Pin / unpin entry |
+| Pin button | Pin or unpin the entry |
 | `Tab` / `Shift+Tab` | Switch between All / Images / Misc categories |
 
 Selecting an image entry shows it at full size in a preview panel beside the launcher; disable that

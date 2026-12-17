@@ -119,9 +119,6 @@ Item {
                     Wallpapers.setWallpaper(currentItem.modelData.path);
                     root.screenState.launcher = false;
                 } else if (list.showClipboard) {
-                    // Plain Enter pastes into the window below (handled in
-                    // Keys.onPressed, which sees the modifiers); reaching
-                    // here means Shift+Enter: copy only.
                     Clipboard.copyToClipboard(currentItem.modelData);
                     root.screenState.launcher = false;
                 } else if (text.startsWith(GlobalConfig.launcher.actionPrefix)) {
@@ -176,19 +173,15 @@ Item {
                 return;
             }
 
-            // Clipboard view keys: Enter pastes into the window below,
-            // Shift+Enter copies, Alt+Enter opens, Delete removes, Shift+Delete
-            // asks before wiping, PageUp/Down page through, Tab cycles tabs.
             if (list.showClipboard) {
-                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                // Plain Enter copies through onAccepted, just like the pickers.
+                if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & (Qt.AltModifier | Qt.ShiftModifier))) {
                     const currentItem = list.currentList?.currentItem;
                     if (currentItem) {
                         if (event.modifiers & Qt.AltModifier)
-                            Clipboard.openItem(currentItem.modelData);
-                        else if (event.modifiers & Qt.ShiftModifier)
-                            Clipboard.copyToClipboard(currentItem.modelData);
-                        else
                             Clipboard.pasteIntoWindow(currentItem.modelData, root.screenState, root.Window.window);
+                        else
+                            Clipboard.openItem(currentItem.modelData);
                         root.screenState.launcher = false;
                     }
                     event.accepted = true;

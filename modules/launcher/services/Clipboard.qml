@@ -106,8 +106,7 @@ Singleton {
         }
     }
 
-    // Alt+Enter: open the entry where something can show it — an image in
-    // the image viewer, a URL in the browser. Plain text has no home.
+    // Open images and URLs in their associated applications.
     function openItem(item: var): void {
         let target = "";
         if (item.isImage) {
