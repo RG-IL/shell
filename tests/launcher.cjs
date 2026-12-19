@@ -50,3 +50,10 @@ test("empty picker results have no header or spacer rows", () => {
     assert.equal(grid.rowOf.join(), "1,1,2");
     assert.equal(grid.flat.length,3);
 });
+
+test("Quick Chat appears in Trigger with its bundled helper", () => {
+    const tree = menu.parseJsonc(fs.readFileSync(__dirname + "/../assets/menu/menu.jsonc", "utf8"));
+    assert.equal(tree["trigger.ai"].internal, "ai");
+    assert.ok(tree["trigger.ai"].aliases.includes("ai"));
+    fs.accessSync(__dirname + "/../assets/menu/bin/launcher-chat", fs.constants.X_OK);
+});

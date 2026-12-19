@@ -94,6 +94,14 @@ Scope {
     // qmllint disable unresolved-type
     CustomShortcut {
         // qmllint enable unresolved-type
+        name: "quickChat"
+        description: "Toggle quick chat"
+        onPressed: root.togglePicker("ai")
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
         name: "emoji"
         description: "Toggle emoji picker"
         onPressed: root.togglePicker("emoji")

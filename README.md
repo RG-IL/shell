@@ -187,6 +187,18 @@ Emojis that your installed fonts can't render are hidden by default (`launcher.p
 The picker data lives in `assets/<picker>/` and can be regenerated with `scripts/fetch-emojis.py [locale ...]`
 (e.g. `scripts/fetch-emojis.py de ja` for extra search languages) and `scripts/gen-symbols.py`.
 
+### Quick Chat
+
+With Python 3 and the OpenCode CLI installed, type `AI:` in the launcher, choose **Trigger → Quick Chat**,
+or bind the `caelestia:quickChat` global shortcut. Choose a free OpenCode model and enter a question.
+OpenCode uses your configured permissions and can run commands in your home directory.
+To customize the instructions for new conversations, put plain text in
+`~/.config/caelestia/menu/launcher-chat.txt`.
+
+Closing the launcher leaves the current request running. Reopen Quick Chat to follow it or use **Stop**
+to cancel. **History** searches titles and messages from launcher chats. Confirming deletion removes
+the OpenCode session and its child sessions.
+
 ### System menu
 
 The launcher has a hierarchical system menu, inspired by Omarchy's. Open it by typing `:` (configurable

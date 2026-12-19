@@ -57,11 +57,30 @@ Item {
             list.currentList?.incrementCurrentIndex();
     }
 
-    implicitWidth: listWrapper.width + padding * 2
-    implicitHeight: search.height + listWrapper.height + padding + search.anchors.bottomMargin
+    readonly property bool chatting: /^ai:/i.test(navigation.text) || navigation.action === "ai"
+
+    Loader {
+        id: chat
+        focus: true
+        active: root.chatting && root.screenState.launcher
+        anchors.fill: parent
+        anchors.margins: root.padding
+        sourceComponent: QuickChat {
+            initialText: root.navigation.action === "ai" ? root.navigation.text.slice(root.navigation.actionPrefix.length + 3).trimStart() : root.navigation.text.slice(3).trimStart()
+            onLeave: {
+                root.navigation.reset();
+                search.forceActiveFocus();
+            }
+            onCloseChat: root.screenState.launcher = false
+        }
+    }
+
+    implicitWidth: chatting ? Tokens.sizes.launcher.itemWidth + padding * 2 : listWrapper.width + padding * 2
+    implicitHeight: chatting ? Math.min(maxHeight, 440) : search.height + listWrapper.height + padding + search.anchors.bottomMargin
 
     Item {
         id: listWrapper
+        visible: !root.chatting
 
         implicitWidth: list.width
         implicitHeight: list.height + root.padding
@@ -85,6 +104,7 @@ Item {
 
     SearchBar {
         id: search
+        visible: !root.chatting
 
         objectName: "launcherSearch"
 
@@ -257,7 +277,8 @@ Item {
 
         Component.onCompleted: {
             text = root.navigation.text;
-            forceActiveFocus();
+            if (!root.chatting)
+                forceActiveFocus();
         }
 
         Connections {
@@ -271,12 +292,12 @@ Item {
 
         Connections {
             function onLauncherChanged(): void {
-                if (root.screenState.launcher)
+                if (root.screenState.launcher && !root.chatting)
                     search.forceActiveFocus();
             }
 
             function onSessionChanged(): void {
-                if (!root.screenState.session)
+                if (!root.screenState.session && !root.chatting)
                     search.forceActiveFocus();
             }
 

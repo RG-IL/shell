@@ -38,7 +38,7 @@ StyledListView {
                 root.navigation.openKeybindings();
                 return;
             }
-            if (["variant", "clipboard", "emoji", "kaomoji", "symbol"].includes(row.internal)) {
+            if (["ai", "variant", "clipboard", "emoji", "kaomoji", "symbol"].includes(row.internal)) {
                 root.navigation.openAction(row.internal);
                 return;
             }

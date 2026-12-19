@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""JSON lines bridge to the user's OpenCode CLI. Keep only launcher session IDs and labels."""
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import sqlite3
+from contextlib import closing
+import subprocess
+import sys
+import time
+
+STATE = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state") / "caelestia/launcher-chat"
+PROMPT = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "caelestia/menu/launcher-chat.txt"
+INTRO = (PROMPT.read_text().strip() if PROMPT.is_file() else
+         "You are my quick desktop assistant. Reply directly and briefly in my language, "
+         "using plain text. Use tools when helpful. Only modify things when explicitly "
+         "requested. Do not use sudo.") + "\n\n"
+
+
+def emit(**data):
+    print(json.dumps(data), flush=True)
+
+
+def cli(*args):
+    return subprocess.check_output(["opencode", *args], text=True, timeout=20)
+
+
+def free_models():
+    return [m for m in cli("models").splitlines()
+            if m == "opencode/big-pickle" or re.fullmatch(r"opencode/[\w.-]+-free", m)]
+
+
+def session_path(sid):
+    if not re.fullmatch(r"ses_[a-zA-Z0-9]+", sid):
+        raise ValueError("Invalid session")
+    return STATE / sid
+
+
+def transcript(sid):
+    exported = json.loads(cli("session", "export", sid))
+    rows = []
+    messages = exported["messages"]
+    for index, msg in enumerate(messages):
+        if msg["type"] == "user":
+            rows.append(dict(label="You", body=msg["text"].removeprefix(INTRO).strip()))
+        elif msg["type"] == "assistant":
+            following = messages[index + 1] if index + 1 < len(messages) else {}
+            complete = (msg.get("finish") == "stop" and following.get("type") == "idle"
+                        and following.get("outcome") == "succeeded")
+            text = []
+            for part in msg["content"]:
+                if part["type"] == "text":
+                    text.append(part["text"])
+                elif part["type"] == "tool":
+                    if text:
+                        rows.append(dict(label="Step", body="\n\n".join(text)))
+                        text.clear()
+                    rows.append(dict(label="Tool", body=part["state"].get("input", {}).get("command") or part["name"]))
+            if text:
+                rows.append(dict(label="Final answer" if complete else "Step", body="\n\n".join(text)))
+    return rows
+
+
+def ask(query, model, sid):
+    if model not in free_models():
+        emit(error="Model unavailable. Reopen chat to refresh free models.")
+        return
+    args = ["opencode", "run", "--format", "json", "--model", model]
+    title = " ".join(query.split())[:80]
+    if sid:
+        args.extend(["--session", sid])
+    else:
+        args.extend(["--archived", "--title", "Launcher chat"])
+    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
+        def stop(*_):
+            proc.terminate()
+            raise SystemExit
+        signal.signal(signal.SIGTERM, stop)
+        proc.stdin.write(("" if sid else INTRO) + query)
+        proc.stdin.close()
+        # A text event can be a preamble to another tool call.
+        pending = []
+        finish = None
+        failed = False
+        indexed = False
+        for line in proc.stdout:
+            event = json.loads(line)
+            if not indexed and event.get("sessionID"):
+                if not sid:
+                    sid = event["sessionID"]
+                    session_path(sid).write_text(title)
+                session_path(sid).touch()
+                emit(session=sid)
+                indexed = True
+            part = event.get("part", {})
+            if event["type"] in ("step_start", "tool_use", "error"):
+                if pending:
+                    emit(label="Step", body="\n\n".join(pending))
+                    pending.clear()
+                finish = None
+            if event["type"] == "tool_use":
+                command = part.get("state", {}).get("input", {}).get("command")
+                emit(label="Tool", body=command or part.get("tool", "Tool"))
+            elif event["type"] == "text":
+                pending.append(part["text"])
+            elif event["type"] == "step_finish":
+                finish = part.get("reason")
+            elif event["type"] == "error":
+                emit(error=event["error"].get("message", "OpenCode failed."))
+                failed = True
+        complete = proc.wait() == 0 and not failed and finish == "stop"
+        if pending:
+            emit(label="Final answer" if complete else "Step", body="\n\n".join(pending))
+        if not failed and (not complete or not pending):
+            emit(error="OpenCode stopped without a full reply. Try a different model.")
+
+
+def history():
+    entries = sorted(STATE.glob("ses_*"), key=lambda p: p.stat().st_mtime, reverse=True)
+    chats = {p.name: dict(id=p.name, title=p.read_text(), messages=[],
+                          date=time.strftime("%b %d  %H:%M", time.localtime(p.stat().st_mtime)))
+             for p in entries if p.is_file() and not p.is_symlink()}
+    if not chats:
+        return []
+    # Read visible messages only, scoped to launcher IDs. Never write to OpenCode's DB.
+    db = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share") / "opencode/opencode.db"
+    try:
+        with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True, timeout=1)) as conn:
+            for sid, chat in chats.items():
+                rows = conn.execute("""
+                    SELECT json_extract(m.data, '$.text') FROM session_message m
+                    WHERE m.session_id = ? AND m.type = 'user'
+                    UNION ALL
+                    SELECT json_extract(p.data, '$.text') FROM session_part p
+                    JOIN session_message m ON m.id = p.message_id
+                    WHERE p.session_id = ? AND p.type = 'text' AND m.type = 'assistant'
+                """, (sid, sid))
+                chat["messages"] = [text.removeprefix(INTRO) for (text,) in rows if text]
+    except sqlite3.Error:
+        # Older or remote CLI installations may not expose the local v2 schema.
+        for sid, chat in chats.items():
+            try:
+                chat["messages"] = [r["body"] for r in transcript(sid) if r["label"] != "Tool"]
+            except (subprocess.SubprocessError, ValueError, KeyError):
+                continue
+    return list(chats.values())
+
+
+def main(data):
+    os.chdir(Path.home())
+    os.umask(0o077)
+    STATE.mkdir(parents=True, exist_ok=True)
+    sid = data.get("session", "")
+    if sid and not session_path(sid).is_file():
+        raise ValueError("Unknown session")
+    if data["action"] == "models":
+        emit(models=free_models())
+    elif data["action"] == "list":
+        emit(sessions=history())
+    elif data["action"] == "delete":
+        path = session_path(sid)
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("Unknown launcher chat")
+        try:
+            cli("session", "delete", sid)
+        except subprocess.SubprocessError:
+            emit(error="OpenCode could not delete this chat. Please try again.")
+            return
+        path.unlink(missing_ok=True)
+        emit(deleted=sid)
+    elif data["action"] == "load":
+        emit(session=sid, rows=transcript(sid))
+    elif data["action"] == "ask":
+        ask(data["query"], data["model"], sid)
+
+
+if __name__ == "__main__":
+    try:
+        main(json.load(sys.stdin))
+    except FileNotFoundError as exc:
+        emit(error="Install OpenCode to use Quick Chat." if exc.filename == "opencode" else "Chat unavailable.")
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        emit(error="Could not complete the OpenCode request. Check the CLI or start a new chat.")

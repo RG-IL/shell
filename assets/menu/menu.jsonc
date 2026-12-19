@@ -38,6 +38,7 @@
   "learn.bash": { "icon": "󱆃", "label": "Bash", "action": "xdg-open 'https://devhints.io/bash'" },
 
   // Trigger
+  "trigger.ai": { "icon": "auto_awesome", "label": "Quick Chat", "aliases": ["ai", "chatbot", "opencode", "ask"], "internal": "ai", "when": "command -v opencode && command -v python3" },
   "trigger.reminder": { "icon": "alarm", "label": "Reminder", "aliases": ["reminder", "timer"] },
   "trigger.emoji": { "icon": "sentiment_satisfied", "label": "Emoji", "aliases": ["emoji-picker", "emote", "smiley"], "internal": "emoji" },
   "trigger.kaomoji": { "icon": "emoticon", "label": "Kaomoji", "aliases": ["kaomoji", "emoticon"], "internal": "kaomoji" },

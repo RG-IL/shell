@@ -1,0 +1,130 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// The launcher unloads its contents on close. Keep the CLI and its current
+// conversation alive until the request finishes or the user presses Stop.
+Singleton {
+    id: root
+
+    property var models: []
+    property string modelId: ""
+    property string session: ""
+    property var rows: []
+    property var sessions: []
+    property string page: "chat"
+    property string request: ""
+    property string error: ""
+    readonly property bool busy: worker.running
+
+    property string action: ""
+
+    function open(): void {
+        if (busy && action === "ask")
+            return;
+        newChat();
+        if (!busy)
+            run("models", {});
+    }
+
+    function newChat(): void {
+        session = "";
+        rows = [];
+        page = "chat";
+        error = "";
+    }
+
+    function stop(): void {
+        worker.running = false;
+    }
+
+    function run(action: string, extra: var): void {
+        if (busy)
+            return;
+        error = "";
+        root.action = action;
+        request = JSON.stringify(Object.assign({
+            action: action
+        }, extra));
+        worker.running = true;
+    }
+
+    function addRow(items: var, entry: var): void {
+        if (entry.label !== "Step" && entry.label !== "Tool") {
+            items.push(entry);
+            return;
+        }
+        let group = items[items.length - 1];
+        if (!group?.steps) {
+            group = {
+                steps: [],
+                calls: 0,
+                expanded: false
+            };
+            items.push(group);
+        }
+        group.steps.push(entry);
+        if (entry.label === "Tool")
+            group.calls++;
+    }
+
+    function append(label: string, body: string): void {
+        const items = rows.slice();
+        addRow(items, {
+            label,
+            body
+        });
+        rows = items;
+    }
+
+    function receive(data: var): void {
+        if (data.error)
+            error = data.error;
+        if (data.models) {
+            models = data.models;
+            modelId = models[0] || "";
+            if (!modelId)
+                error = "No free OpenCode models found.";
+        }
+        if (data.sessions)
+            sessions = data.sessions;
+        if (data.deleted) {
+            sessions = sessions.filter(chat => chat.id !== data.deleted);
+            if (session === data.deleted) {
+                session = "";
+                rows = [];
+            }
+        }
+        if (data.session)
+            session = data.session;
+        if (data.rows) {
+            const items = [];
+            for (const entry of data.rows)
+                addRow(items, entry);
+            rows = items;
+            page = "chat";
+        }
+        if (data.body)
+            append(data.label, data.body);
+    }
+
+    Process {
+        id: worker
+        command: [Quickshell.shellPath("assets/menu/bin/launcher-chat")]
+        stdinEnabled: true
+        onStarted: {
+            write(root.request + "\n");
+            stdinEnabled = false;
+        }
+        stdout: SplitParser {
+            onRead: data => root.receive(JSON.parse(data))
+        }
+        onExited: code => {
+            stdinEnabled = true;
+            if (code !== 0)
+                root.error = "Chat stopped.";
+        }
+    }
+}
