@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "ChatPresentation.js" as Presentation
 
 // The launcher unloads its contents on close. Keep the conversation and
 // any running request here until the user switches chats or starts a new one.
@@ -47,6 +48,14 @@ Singleton {
     }
 
     function addRow(items: var, entry: var): void {
+        if (entry.label === "Final answer") {
+            for (let i = items.length - 1; i >= 0; --i) {
+                if (items[i].label === "Final answer") {
+                    entry.recap = Presentation.recapLength(items[i].body, entry.body);
+                    break;
+                }
+            }
+        }
         if (entry.label !== "Step" && entry.label !== "Tool") {
             items.push(entry);
             return;

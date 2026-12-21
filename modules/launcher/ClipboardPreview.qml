@@ -106,7 +106,8 @@ Item {
 
         onExited: (exitCode, exitStatus) => { // qmllint disable signal-handler-parameters
             if (exitCode === 0) {
-                Toaster.toast(Tr.tr("Image copied"), Tr.tr("Copied image to clipboard"), "image");
+                if (GlobalConfig.utilities.toasts.launcherCopy)
+                    Toaster.toast(Tr.tr("Image copied"), Tr.tr("Copied image to clipboard"), "image");
                 Clipboard.refresh();
             } else {
                 Toaster.toast(Tr.tr("Copy failed"), Tr.tr("Failed to copy image"), "error");

@@ -57,3 +57,19 @@ test("Quick Chat appears in Trigger with its bundled helper", () => {
     assert.ok(tree["trigger.ai"].aliases.includes("ai"));
     fs.accessSync(__dirname + "/../assets/menu/bin/launcher-chat", fs.constants.X_OK);
 });
+
+test("Quick Chat folds a repeated introduction only when a new section follows", () => {
+    const chat = load("ChatPresentation");
+    const first = "Start with the first game to learn the familiar characters and story.";
+    const second = "The sequel offers more weapons and different routes through the world.";
+    const previous = first + "\n\n" + second;
+    const intro = previous.replace("familiar", "original").replace("different", "new") + "\n\n";
+    const answer = "**Linux:** Both work.\n\n- **First game:** Use Proton.";
+    assert.equal((intro + answer).slice(chat.recapLength(previous, intro + answer)), answer);
+    assert.equal(chat.recapLength(previous, previous), 0);
+    assert.equal(chat.recapLength(previous, first + "\n\n" + answer), 0);
+    assert.equal(chat.recapLength(previous, second + "\n\n" + first + "\n\n" + answer), 0);
+    assert.equal(chat.markdown(answer), answer);
+    assert.equal(chat.markdown("![photo](https://example.org/photo)"), "\\![photo](https://example.org/photo)");
+    assert.ok(!chat.markdown("<img src='file:///example'>").includes("<img"));
+});

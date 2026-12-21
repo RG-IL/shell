@@ -59,14 +59,16 @@ Item {
 
     readonly property bool chatting: /^ai:/i.test(navigation.text) || navigation.action === "ai"
 
+    readonly property int chatPadding: chat.item?.compact ? Tokens.padding.medium : padding
+
     Loader {
         id: chat
         focus: true
         active: root.chatting && root.screenState.launcher
         anchors.fill: parent
-        anchors.margins: root.padding
+        anchors.margins: root.chatPadding
         sourceComponent: QuickChat {
-            initialText: root.navigation.action === "ai" ? root.navigation.text.slice(root.navigation.actionPrefix.length + 3).trimStart() : root.navigation.text.slice(3).trimStart()
+            initialText: root.navigation.text.slice(root.navigation.action === "ai" ? root.navigation.actionPrefix.length + 3 : 3).replace(/^\s+/, "")
             onLeave: {
                 root.navigation.reset();
                 search.forceActiveFocus();
@@ -75,8 +77,8 @@ Item {
         }
     }
 
-    implicitWidth: chatting ? Tokens.sizes.launcher.itemWidth + padding * 2 : listWrapper.width + padding * 2
-    implicitHeight: chatting ? Math.min(maxHeight, 440) : search.height + listWrapper.height + padding + search.anchors.bottomMargin
+    implicitWidth: chatting ? (chat.item?.implicitWidth ?? Tokens.sizes.launcher.itemWidth) + chatPadding * 2 : listWrapper.width + padding * 2
+    implicitHeight: chatting ? Math.min(maxHeight, (chat.item?.implicitHeight ?? 540) + chatPadding * 2) : search.height + listWrapper.height + padding + search.anchors.bottomMargin
 
     Item {
         id: listWrapper
