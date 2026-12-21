@@ -12,11 +12,14 @@ import sys
 import time
 
 STATE = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state") / "caelestia/launcher-chat"
-PROMPT = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "caelestia/menu/launcher-chat.txt"
-INTRO = (PROMPT.read_text().strip() if PROMPT.is_file() else
-         "You are my quick desktop assistant. Reply directly and briefly in my language, "
-         "using plain text. Use tools when helpful. Only modify things when explicitly "
-         "requested. Do not use sudo.") + "\n\n"
+
+
+def display_message(text):
+    """Hide the old launcher preamble in saved conversations only."""
+    first, separator, rest = text.partition("\n\n")
+    if separator and first.startswith("You are my quick desktop assistant. ") and first.endswith("Do not use sudo."):
+        return rest
+    return text
 
 
 def emit(**data):
@@ -44,7 +47,7 @@ def transcript(sid):
     messages = exported["messages"]
     for index, msg in enumerate(messages):
         if msg["type"] == "user":
-            rows.append(dict(label="You", body=msg["text"].removeprefix(INTRO).strip()))
+            rows.append(dict(label="You", body=display_message(msg["text"])))
         elif msg["type"] == "assistant":
             following = messages[index + 1] if index + 1 < len(messages) else {}
             complete = (msg.get("finish") == "stop" and following.get("type") == "idle"
@@ -78,7 +81,7 @@ def ask(query, model, sid):
             proc.terminate()
             raise SystemExit
         signal.signal(signal.SIGTERM, stop)
-        proc.stdin.write(("" if sid else INTRO) + query)
+        proc.stdin.write(query)
         proc.stdin.close()
         # A text event can be a preamble to another tool call.
         pending = []
@@ -137,7 +140,7 @@ def history():
                     JOIN session_message m ON m.id = p.message_id
                     WHERE p.session_id = ? AND p.type = 'text' AND m.type = 'assistant'
                 """, (sid, sid))
-                chat["messages"] = [text.removeprefix(INTRO) for (text,) in rows if text]
+                chat["messages"] = [display_message(text) for (text,) in rows if text]
     except sqlite3.Error:
         # Older or remote CLI installations may not expose the local v2 schema.
         for sid, chat in chats.items():

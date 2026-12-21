@@ -25,12 +25,12 @@ args = sys.argv[1:]
 if args == ["models"]:
     print("opencode/example-free\\nopencode/paid")
 elif args[0] == "run":
-    assert sys.stdin.read() == "Test prompt\\n\\nQuestion"
+    assert sys.stdin.read() == ("  שלום  " if "--session" in args else "Question")
     for kind, part in [("tool_use", {"tool": "example"}), ("text", {"text": "Answer"}),
                        ("step_finish", {"reason": "stop"})]:
         print(json.dumps(dict(sessionID="ses_example", type=kind, part=part)))
 elif args == ["session", "export", "ses_example"]:
-    print(json.dumps(dict(messages=[dict(type="user", text="Test prompt\\n\\nQuestion"),
+    print(json.dumps(dict(messages=[dict(type="user", text="You are my quick desktop assistant. Do not use sudo.\\n\\nQuestion"),
         dict(type="assistant", finish="stop", content=[dict(type="text", text="Answer")]),
         dict(type="idle", outcome="succeeded")])))
 elif args == ["session", "delete", "ses_example"]:
@@ -48,6 +48,10 @@ else:
             self.assertEqual(request("models")[0]["models"], ["opencode/example-free"])
             events = request("ask", query="Question", model="opencode/example-free")
             self.assertEqual([e["label"] for e in events[1:]], ["Tool", "Final answer"])
+            (config / "launcher-chat.txt").unlink()
+            self.assertEqual(request("ask", query="Question", model="opencode/example-free")[-1]["label"], "Final answer")
+            events = request("ask", query="  שלום  ", model="opencode/example-free", session="ses_example")
+            self.assertEqual(events[-1]["label"], "Final answer")
             self.assertEqual(request("list")[0]["sessions"][0]["messages"], ["Question", "Answer"])
             self.assertEqual(request("load", session="ses_example")[0]["rows"][0]["body"], "Question")
             self.assertIn("error", request("delete", session="ses_other")[0])

@@ -192,11 +192,10 @@ The picker data lives in `assets/<picker>/` and can be regenerated with `scripts
 With Python 3 and the OpenCode CLI installed, type `AI:` in the launcher, choose **Trigger → Quick Chat**,
 or bind the `caelestia:quickChat` global shortcut. Choose a free OpenCode model and enter a question.
 OpenCode uses your configured permissions and can run commands in your home directory.
-To customize the instructions for new conversations, put plain text in
-`~/.config/caelestia/menu/launcher-chat.txt`.
+Quick Chat forwards your message to OpenCode without adding instructions.
 
-Closing the launcher leaves the current request running. Reopen Quick Chat to follow it or use **Stop**
-to cancel. **History** searches titles and messages from launcher chats. Confirming deletion removes
+Closing the launcher leaves the current request running. Reopen Quick Chat to see the latest answer
+and continue the conversation. Use **Stop** to cancel a request or **New chat** to start fresh. **History** searches titles and messages from launcher chats. Confirming deletion removes
 the OpenCode session and its child sessions.
 
 ### System menu

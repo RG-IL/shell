@@ -37,7 +37,7 @@ Item {
     function showLatest(): void {
         view.forceLayout();
         if (view.count)
-            view.positionViewAtIndex(view.count - 1, ListView.Contain);
+            view.positionViewAtIndex(view.count - 1, ListView.Beginning);
     }
 
     function togglePage(target: string): void {
@@ -72,8 +72,8 @@ Item {
             select(view.currentIndex);
             return;
         }
-        const query = input.text.trim();
-        if (!query || !modelId)
+        const query = input.text;
+        if (!query.trim() || !modelId)
             return;
         input.clear();
         QuickChatSession.append("You", query);

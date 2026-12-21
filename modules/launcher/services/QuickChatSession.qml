@@ -4,8 +4,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// The launcher unloads its contents on close. Keep the CLI and its current
-// conversation alive until the request finishes or the user presses Stop.
+// The launcher unloads its contents on close. Keep the conversation and
+// any running request here until the user switches chats or starts a new one.
 Singleton {
     id: root
 
@@ -19,13 +19,9 @@ Singleton {
     property string error: ""
     readonly property bool busy: worker.running
 
-    property string action: ""
-
     function open(): void {
-        if (busy && action === "ask")
-            return;
-        newChat();
-        if (!busy)
+        page = "chat";
+        if (!busy && !session)
             run("models", {});
     }
 
@@ -44,7 +40,6 @@ Singleton {
         if (busy)
             return;
         error = "";
-        root.action = action;
         request = JSON.stringify(Object.assign({
             action: action
         }, extra));
