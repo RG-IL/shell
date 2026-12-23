@@ -35,7 +35,6 @@ Item {
     property bool selectAfterRefresh: false
     property alias deletedItemIndex: listView.deletedItemIndex
     property string previousCategory: "all"
-    property var pendingModelUpdate: null
 
     readonly property var tabs: [
         {
@@ -85,8 +84,10 @@ Item {
     }
 
     function updateModel(): void {
-        if (!root.selectAfterRefresh)
+        if (!root.selectAfterRefresh) {
+            listView.hoveredItem = null;
             model.values = root.filterAndSortItems();
+        }
     }
 
     function selectItem(index: int): void {
@@ -99,8 +100,8 @@ Item {
     }
 
     function refreshSelection(): void {
+        root.showClearConfirmation = false;
         root.selectAfterRefresh = true;
-        root.pendingModelUpdate = null;
         root.isCategoryChange = false;
         listView.hoveredItem = null;
         listView.lastInteraction = "keyboard";
@@ -381,16 +382,6 @@ Item {
             }
         }
 
-        HoverHandler {
-            id: listHoverHandler
-
-            onHoveredChanged: {
-                if (!hovered) {
-                    listView.hoveredItem = null;
-                }
-            }
-        }
-
         Component {
             id: clipboardItem
 
@@ -442,7 +433,6 @@ Item {
                     listView.scale = 1;
                 }
 
-                root.pendingModelUpdate = root.filterAndSortItems();
                 root.isCategoryChange = true;
                 categoryChangeAnimation.start();
             }
@@ -475,13 +465,10 @@ Item {
 
         ScriptAction {
             script: {
-                if (root.pendingModelUpdate !== null) {
-                    model.values = root.pendingModelUpdate;
-                    root.pendingModelUpdate = null;
-                    if (root.isCategoryChange) {
-                        root.selectItem(0);
-                        root.isCategoryChange = false;
-                    }
+                if (root.isCategoryChange) {
+                    root.updateModel();
+                    root.selectItem(0);
+                    root.isCategoryChange = false;
                 }
             }
         }
@@ -508,6 +495,18 @@ Item {
         color: Qt.alpha(Colours.palette.m3scrim, 0.5)
         visible: root.showClearConfirmation
         z: 1000
+
+        onVisibleChanged: {
+            if (visible)
+                forceActiveFocus();
+            else if (root.screenState.launcher)
+                root.search.forceActiveFocus();
+        }
+        Keys.onPressed: event => {
+            event.accepted = true;
+            if (event.key === Qt.Key_Escape)
+                root.showClearConfirmation = false;
+        }
 
         Behavior on opacity {
             Anim {

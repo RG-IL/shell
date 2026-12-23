@@ -1,5 +1,5 @@
 #!/bin/bash
-# Private image files for external viewers and Qt's grabToImage.
+# Decode history entries privately before changing the clipboard or opening a viewer.
 set -euo pipefail
 umask 077
 dir="${XDG_RUNTIME_DIR:?}/caelestia-clipboard"
@@ -8,6 +8,22 @@ mkdir -p -- "$dir"
 chmod 700 "$dir"
 find "$dir" -maxdepth 1 -type f -name 'image.*' -mmin +60 -delete
 case "$1" in
+  restore|url)
+    [[ $2 =~ ^[0-9]+$ ]]
+    file=$(mktemp "$dir/entry.XXXXXXXX")
+    trap 'rm -f -- "$file"' EXIT
+    cliphist decode "$2" > "$file"
+    [[ -s $file ]]
+    if [[ $1 == restore ]]; then
+      shift 2
+      wl-copy "$@" < "$file"
+    else
+      url=$(<"$file")
+      shopt -s nocasematch
+      [[ $url =~ ^[[:space:]]*(https?://[^[:space:]]+) ]]
+      xdg-open "${BASH_REMATCH[1]}"
+    fi
+    ;;
   open)
     [[ $2 =~ ^[0-9]+$ && $3 =~ ^(png|gif|webp|jpe?g|bmp)$ ]]
     file=$(mktemp "$dir/image.XXXXXXXX.$3")

@@ -56,8 +56,6 @@ Item {
         return lastValidHeight;
     }
 
-    width: 400
-
     height: targetHeight
 
     enabled: shouldShow && hasImage

@@ -20,6 +20,8 @@ Singleton {
     // pin list joins it instead of cluttering .config with runtime files.
     readonly property string pinsPath: `${Quickshell.env("XDG_STATE_HOME") || `${Quickshell.env("HOME")}/.local/state`}/caelestia/clipboard-pins.json`
 
+    readonly property string entryHelper: Quickshell.shellDir + "/assets/menu/bin/menu-clipboard-image"
+
     property var history: []
     property var pinnedItems: []
 
@@ -58,7 +60,7 @@ Singleton {
         const mime = item.mime === "image/jpg" ? "image/jpeg" : item.mime;
         copyProcess.paste = paste;
         copyProcess.preview = item.preview ?? "";
-        copyProcess.exec(["bash", "-o", "pipefail", "-c", 'cliphist decode "$1" | wl-copy "${@:2}"', "clipboard-copy", id, ...(item.isImage ? ["--type", mime] : [])]);
+        copyProcess.exec([root.entryHelper, "restore", id, ...(item.isImage ? ["--type", mime] : [])]);
         return true;
     }
 
@@ -108,25 +110,15 @@ Singleton {
         }
     }
 
-    // Open images and URLs in their associated applications.
     function openItem(item: var): void {
-        let target = "";
-        if (item.isImage) {
-            if (!openProcess.running)
-                openProcess.exec([`${Quickshell.shellDir}/assets/menu/bin/menu-clipboard-image`, "open", String(item.id), item.mime.slice(6)]);
+        if (openProcess.running)
             return;
-        } else if (item.imageUrl) {
-            target = item.imageUrl;
-        } else if (/^https?:\/\//.test(item.content.trim())) {
-            target = item.content.trim().split(/\s+/)[0];
-        }
-
-        if (target === "") {
+        if (item.isImage)
+            openProcess.exec([root.entryHelper, "open", String(item.id), item.mime.slice(6)]);
+        else if (/^https?:\/\//i.test(item.content.trim()))
+            openProcess.exec([root.entryHelper, "url", String(item.id)]);
+        else
             Toaster.toast(Tr.tr("Nothing to open"), Tr.tr("Plain text entries can only be copied or pasted"), "info");
-            return;
-        }
-        if (/^https?:\/\//i.test(target))
-            Quickshell.execDetached(["xdg-open", target]);
     }
 
     function deleteItem(item: var): void {
@@ -260,7 +252,7 @@ Singleton {
 
         onExited: code => { // qmllint disable signal-handler-parameters
             if (code !== 0)
-                Toaster.toast(Tr.tr("Open failed"), Tr.tr("Could not open clipboard image"), "error");
+                Toaster.toast(Tr.tr("Open failed"), Tr.tr("Could not open clipboard entry"), "error");
         }
     }
 

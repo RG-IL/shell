@@ -12,7 +12,7 @@ Scope {
     required property var entry
     readonly property bool hasImage: !failed && (entry?.isImage === true || entry?.hasImageUrl === true)
     property var approvedFor: null
-    readonly property string remoteUrl: decodedSource || entry?.imageUrl || ""
+    readonly property string remoteUrl: entry?.hasImageUrl ? decodedSource : ""
     readonly property bool needsApproval: entry?.hasImageUrl === true && ClipboardModel.remoteImage(remoteUrl) && approvedFor !== entry
     readonly property string source: entry?.isImage ? decodedSource : approvedFor === entry && ClipboardModel.remoteImage(remoteUrl) ? remoteUrl : ""
     property bool loading: false
@@ -52,7 +52,8 @@ Scope {
                     root.decodedSource = `data:${mime};base64,${payload}`;
             } else {
                 const match = output.text.match(/<img[^>]+src\s*=\s*["']([^"']+)["']/i);
-                root.decodedSource = ClipboardModel.remoteImage(match?.[1] ?? "") ? match[1] : "";
+                const url = match?.[1] ?? output.text.trim();
+                root.decodedSource = ClipboardModel.remoteImage(url) ? url : "";
             }
         }
         root.failed = root.decodedSource === "";
@@ -63,7 +64,7 @@ Scope {
         generation += 1;
         decodedSource = "";
         failed = false;
-        loading = entry?.isImage === true || entry?.needsDecodeForUrl === true;
+        loading = entry?.isImage === true || entry?.hasImageUrl === true;
         if (decode.generation !== -1)
             decode.running = false;
         Qt.callLater(root.startDecode);

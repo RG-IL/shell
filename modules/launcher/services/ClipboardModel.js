@@ -16,9 +16,7 @@ function parse(line, index, pins) {
         mime: mime,
         isPinned: pins.includes(id),
         isImage: isImage,
-        imageUrl: isDirectImageUrl ? content.trim() : "",
         hasImageUrl: hasHtmlImage || !!isDirectImageUrl,
-        needsDecodeForUrl: hasHtmlImage,
         index: index
     };
 }

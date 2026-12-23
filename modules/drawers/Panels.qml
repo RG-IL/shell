@@ -113,8 +113,9 @@ Item {
     Launcher.ClipboardPreview {
         id: clipboardPreview
 
+        width: Math.max(0, Math.min(400, root.width - x - root.borderThickness))
         currentItem: launcher.currentClipboardItem
-        shouldShow: root.screenState.launcher && launcher.showingClipboardPreview && !root.screenState.utilities && !root.screenState.sidebar && clipboardPreview.hasImage
+        shouldShow: width >= 160 && root.screenState.launcher && launcher.showingClipboardPreview && !root.screenState.utilities && !root.screenState.sidebar && clipboardPreview.hasImage
 
         anchors.left: launcher.right
         anchors.leftMargin: Tokens.spacing.large + 4
