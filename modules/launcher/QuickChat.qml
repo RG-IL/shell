@@ -57,7 +57,7 @@ Item {
         QuickChatSession.page = page === target ? "chat" : target;
         if (page === "history")
             QuickChatSession.run("list", {});
-        else if (page === "models" && !models.length)
+        else if (page === "models")
             QuickChatSession.run("models", {});
         else if (page === "chat")
             Qt.callLater(showLatest);

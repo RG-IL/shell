@@ -73,3 +73,23 @@ test("Quick Chat folds a repeated introduction only when a new section follows",
     assert.equal(chat.markdown("![photo](https://example.org/photo)"), "\\![photo](https://example.org/photo)");
     assert.ok(!chat.markdown("<img src='file:///example'>").includes("<img"));
 });
+
+test("Quick Chat preserves literal code and still escapes prose", () => {
+    const chat = load("ChatPresentation");
+    const code = "Use `<stdio.h>`\n```c\n#include <stdio.h>\n// ![literal]\n```";
+    assert.equal(chat.markdown(code + "\n<img>"), code + "\n&lt;img>");
+});
+
+test("menu routes enforce ancestor, disabled and power settings", () => {
+    const tree = {system: {when: "visible"}, "system.quit": {internal: "logout", disabled: "locked"}};
+    const guards = {visible: true};
+    const options = {dangerous: false};
+    assert.equal(menu.accessible(tree, "system.quit", guards, options), false);
+    options.dangerous = true;
+    assert.equal(menu.accessible(tree, "system/quit", guards, options), true);
+    guards.locked = true;
+    assert.equal(menu.accessible(tree, "system.quit", guards, options), false);
+    guards.locked = false;
+    guards.visible = false;
+    assert.equal(menu.accessible(tree, "system.quit", guards, options), false);
+});

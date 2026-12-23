@@ -19,7 +19,7 @@ StyledListView {
     readonly property LauncherNavigation navigation: screenState.navigation
 
     function enterRow(row: var): void {
-        if (!row || (row.type === "item" && row.disabled))
+        if (!row || row.disabled)
             return;
 
         if (row.type === "submenu") {
@@ -55,7 +55,7 @@ StyledListView {
     }
 
     function pickable(row: var): bool {
-        return row !== undefined && row !== null && row.type !== "separator" && !(row.type === "item" && row.disabled);
+        return row !== undefined && row !== null && row.type !== "separator" && !row.disabled;
     }
 
     function moveSelection(dir: int): void {

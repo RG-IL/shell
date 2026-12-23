@@ -22,7 +22,7 @@ Singleton {
 
     function open(): void {
         page = "chat";
-        if (!busy && !session)
+        if (!busy)
             run("models", {});
     }
 
@@ -88,7 +88,8 @@ Singleton {
             error = data.error;
         if (data.models) {
             models = data.models;
-            modelId = models[0] || "";
+            if (!models.includes(modelId))
+                modelId = models[0] || "";
             if (!modelId)
                 error = "No free OpenCode models found.";
         }

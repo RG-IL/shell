@@ -106,6 +106,8 @@ Item {
 
     SearchBar {
         id: search
+
+        enabled: !list.showClipboard || !list.currentList?.showClearConfirmation
         visible: !root.chatting
 
         objectName: "launcherSearch"
@@ -189,8 +191,9 @@ Item {
 
             if (event.key === Qt.Key_Right && !event.modifiers && list.showMenu && cursorPosition === text.length && root.navigation.menuQuery !== "") {
                 const currentItem = list.currentList?.currentItem;
-                if (currentItem)
-                    list.currentList.enterRow(currentItem.modelData);
+                if (currentItem?.modelData?.type !== "submenu")
+                    return;
+                list.currentList.enterRow(currentItem.modelData);
                 event.accepted = true;
                 return;
             }

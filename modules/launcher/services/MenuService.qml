@@ -29,6 +29,11 @@ Singleton {
             tree: null,
             error: ""
         })
+    readonly property var options: ({
+        dangerous: GlobalConfig.launcher.enableDangerousActions,
+        clipboard: GlobalConfig.launcher.clipboard.enabled
+    })
+
     property var tree: null
     property bool loaded: false
     readonly property string error: [bundledSource.error, userSource.error].filter(Boolean).join("\n")
@@ -88,7 +93,7 @@ Singleton {
         const term = GlobalConfig.general.apps.terminal;
         if (!term || term.length === 0)
             return "";
-        return term.join(" ");
+        return term.join("\u001f");
     }
 
     function actionPath(): string {
@@ -119,6 +124,10 @@ Singleton {
             children: root.childrenOf(fid),
             self: selfNode
         };
+    }
+
+    function accessible(path: string): bool {
+        return MenuModel.accessible(root.tree, path, root.conds, root.options);
     }
 
     function condPasses(cond: var): bool {
@@ -155,7 +164,7 @@ Singleton {
     }
 
     function rowsForNode(node: var, query: string, expandProvider = false): var {
-        if (!root.condPasses(node.when))
+        if (!root.condPasses(node.when) || !MenuModel.allowed(node.internal, root.options))
             return [];
 
         const q = query.trim().toLowerCase();
@@ -164,6 +173,7 @@ Singleton {
             return [
                 {
                     type: "submenu",
+                    disabled: root.isDisabled(node),
                     label: node.label ?? "",
                     desc: node.desc ?? "",
                     icon: node.icon ?? "",
@@ -181,7 +191,7 @@ Singleton {
             case "schemes":
                 {
                     Schemes.reload();
-                    const schemes = Schemes.query(q).slice().sort((a, b) => String(a.name + a.flavour).localeCompare(String(b.name + b.flavour)));
+                    const schemes = Schemes.query(`${GlobalConfig.launcher.actionPrefix}scheme ${q}`).slice().sort((a, b) => String(a.name + a.flavour).localeCompare(String(b.name + b.flavour)));
                     return schemes.map(s => ({
                                 type: "scheme",
                                 label: s.flavour,
@@ -211,6 +221,7 @@ Singleton {
             return [
                 {
                     type: "internal",
+                    disabled: root.isDisabled(node),
                     label: node.label ?? "",
                     desc: node.desc ?? "",
                     icon: node.icon ?? "",
@@ -228,6 +239,7 @@ Singleton {
                 return [
                     {
                         type: "submenu",
+                        disabled: root.isDisabled(node),
                         label: node.label ?? "",
                         desc: node.desc ?? "",
                         icon: node.icon ?? "",
@@ -275,6 +287,8 @@ Singleton {
     }
 
     function rowsFor(query: string, route: string, showKeybindings: bool): var {
+        if (!root.accessible(route))
+            return [];
         if (showKeybindings) {
             const q = query.trim().toLowerCase();
             return root.bindings.filter(b => q === "" || b.display.toLowerCase().includes(q)).map(b => ({
@@ -290,7 +304,7 @@ Singleton {
 
         // Interactive reminder composer: "@remind <minutes> [message]"
         const rm = query.trim().match(/^@remind(?:\s+(\d+(?:\.\d+)?))?(?:\s+(.+))?$/);
-        if (rm) {
+        if (rm && root.accessible("trigger.reminder.set")) {
             const minutes = rm[1];
             const msg = (rm[2] ?? "").replace(/["`$\\]/g, "").trim();
             const base = {
@@ -355,8 +369,6 @@ Singleton {
         }
 
         function visit(n: var): void {
-            if (!root.condPasses(n.when))
-                return;
             const score = MenuModel.searchScore(n, needle);
             if (score === null)
                 return;
@@ -368,6 +380,7 @@ Singleton {
             if (n.internal) {
                 row = {
                     type: "internal",
+                    disabled: root.isDisabled(n),
                     label: n.label ?? "",
                     desc: path,
                     icon: n.icon ?? "",
@@ -379,6 +392,7 @@ Singleton {
             } else if (isSection) {
                 row = {
                     type: "submenu",
+                    disabled: root.isDisabled(n),
                     label: n.label ?? "",
                     desc: path,
                     icon: n.icon ?? "",
@@ -407,14 +421,17 @@ Singleton {
 
         function walk(id: string): void {
             for (const n of root.childrenOf(id)) {
+                if (!root.condPasses(n.when) || !MenuModel.allowed(n.internal, root.options))
+                    continue;
                 visit(n);
-                walk(n.id);
+                if (!root.isDisabled(n))
+                    walk(n.id);
             }
         }
         walk(fid);
 
         const appsNode = fid === "" && root.tree ? root.tree["apps"] : null;
-        if (appsNode && appsNode.enabled !== false && appsNode.provider === "apps" && root.condPasses(appsNode.when)) {
+        if (appsNode?.provider === "apps" && root.accessible("apps")) {
             let i = 0;
             for (const e of Apps.search(needle)) {
                 const label = String(e.name ?? "").toLowerCase();
@@ -457,7 +474,9 @@ Singleton {
     }
 
     function enter(row: var): void {
-        switch (row?.type) {
+        if (!row || row.disabled || (row.id && row.id !== "trigger.reminder.compose" && !root.accessible(row.id)))
+            return;
+        switch (row.type) {
         case "internal":
             root.runInternal(row.internal);
             break;
@@ -488,10 +507,12 @@ Singleton {
         const term = MenuModel.shellQuote(root.terminalEnv());
         const shellDir = MenuModel.shellQuote(Quickshell.shellDir);
         const pathExport = `export PATH=${MenuModel.shellQuote(`${root.userBinDir}:${root.bundledBinDir}`)}:"$PATH"`;
-        Quickshell.execDetached(["bash", "-c", `${pathExport}; export CAELESTIA_TERMINAL=${term}; export CAELESTIA_SHELL_DIR=${shellDir}; ${action}`]);
+        Quickshell.execDetached(["bash", "-c", `${pathExport}; export CAELESTIA_TERMINAL_ARGS=${term}; export CAELESTIA_SHELL_DIR=${shellDir}; ${action}`]);
     }
 
     function runInternal(name: string): void {
+        if (!MenuModel.allowed(name, root.options))
+            return;
         switch (name) {
         case "speedtest-network":
             root.overlayRequested("speedtest");

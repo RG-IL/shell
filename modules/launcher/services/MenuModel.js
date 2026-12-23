@@ -133,3 +133,23 @@ if (typeof module !== "undefined") {
         shellQuote: shellQuote
     };
 }
+
+function allowed(name, options) {
+    if (name === "clipboard")
+        return options.clipboard;
+    return options.dangerous || !["logout", "shutdown", "reboot", "poweroff"].includes(name);
+}
+
+function accessible(tree, path, guards, options) {
+    if (!path)
+        return true;
+    let id = "";
+    for (const part of path.split(/[./]/)) {
+        id = id ? id + "." + part : part;
+        const node = tree?.[id];
+        if (!node || node.enabled === false || !allowed(node.internal, options)
+                || (node.when && !guards[node.when]) || (node.disabled && guards[node.disabled]))
+            return false;
+    }
+    return true;
+}

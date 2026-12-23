@@ -44,12 +44,13 @@ PageBase {
             last: true
             label: Tr.tr("Action prefix")
             subtext: Tr.tr("Prefix used to run actions in the launcher")
-            errorText: Tr.tr("Prefix must not be alphanumeric")
+            errorText: Tr.tr("Choose a punctuation mark different from the other prefix")
             value: GlobalConfig.launcher.actionPrefix === ">" ? "" : GlobalConfig.launcher.actionPrefix // TODO: replace with empty only when not loaded once loaded state is exposed
             placeholderText: ">"
             maximumLength: 1
             smallField: true
-            validate: /^[^a-zA-Z0-9\s]$/
+            field.emptyIsValid: false
+            validate: value => (!value || /^[^a-zA-Z0-9\s]$/.test(value)) && (value || ">") !== GlobalConfig.launcher.menu.prefix
             onEditingFinished: value => {
                 if (!field.valid)
                     return;
@@ -149,12 +150,13 @@ PageBase {
             last: true
             label: Tr.tr("Menu prefix")
             subtext: Tr.tr("Prefix used to open the menu when apps are the default view")
-            errorText: Tr.tr("Prefix must not be alphanumeric")
+            errorText: Tr.tr("Choose a punctuation mark different from the other prefix")
             value: GlobalConfig.launcher.menu.prefix === ":" ? "" : GlobalConfig.launcher.menu.prefix
             placeholderText: ":"
             maximumLength: 1
             smallField: true
-            validate: /^[^a-zA-Z0-9\s]$/
+            field.emptyIsValid: false
+            validate: value => (!value || /^[^a-zA-Z0-9\s]$/.test(value)) && (value || ":") !== GlobalConfig.launcher.actionPrefix
             onEditingFinished: value => {
                 if (!field.valid)
                     return;

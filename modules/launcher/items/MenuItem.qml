@@ -20,11 +20,11 @@ Item {
     anchors.left: parent?.left
     anchors.right: parent?.right
 
-    opacity: root.modelData?.type === "item" && root.modelData?.disabled ? 0.45 : 1
+    opacity: root.modelData?.disabled ? 0.45 : 1
 
     StateLayer {
         radius: Tokens.rounding.large
-        disabled: root.isSeparator || (root.modelData?.type === "item" && root.modelData?.disabled === true)
+        disabled: root.isSeparator || (root.modelData?.disabled === true)
         onClicked: root.list.enterRow(root.modelData)
     }
 

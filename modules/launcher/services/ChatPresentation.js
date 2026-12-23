@@ -31,6 +31,23 @@ function recapLength(previous, current) {
 }
 
 function markdown(text) {
-    // No automatic image loads or HTML from model output.
-    return text.replace(/!\[/g, "\\![").replace(/<(?=\/?[a-zA-Z!])/g, "&lt;");
+    // Qt renders code literally. Escape HTML and image syntax only in prose.
+    let fence = "";
+    return text.split("\n").map(line => {
+        const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+        if (fence) {
+            if (marker && marker[1].startsWith(fence) && !marker[2].trim())
+                fence = "";
+            return line;
+        }
+        if (marker) {
+            fence = marker[1];
+            return line;
+        }
+        return line.replace(/(`+)[^`]+\1|!\[|<(?=\/?[a-zA-Z!])/g, token => {
+            if (token.startsWith("`"))
+                return token;
+            return token === "<" ? "&lt;" : "\\![";
+        });
+    }).join("\n");
 }
