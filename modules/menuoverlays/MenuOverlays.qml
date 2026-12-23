@@ -127,7 +127,7 @@ Scope {
             const screenState = ShellState.forActive();
             if (!screenState)
                 return "error";
-            if (!screenState.navigation.openMenu(route))
+            if (!MenuService.accessible(route) || !screenState.navigation.openMenu(route))
                 return "disabled";
             screenState.launcher = true;
             return "ok";

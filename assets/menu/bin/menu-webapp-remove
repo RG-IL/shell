@@ -16,7 +16,7 @@ if (( $# == 0 )); then
     if grep -qE '^X-Caelestia-Menu-Launcher=webapp$|^Exec=.*menu-launch[- ]webapp' "$file"; then
       WEB_APPS+=("$(basename "${file%.desktop}")")
     fi
-  done < <(find "$DESKTOP_DIR" -name '*.desktop' -print0)
+  done < <(find "$DESKTOP_DIR" -maxdepth 1 -type f -name '*.desktop' -print0)
 
   if ((${#WEB_APPS[@]})); then
     mapfile -t SORTED_WEB_APPS < <(printf '%s\n' "${WEB_APPS[@]}" | sort)
@@ -29,7 +29,7 @@ else
   APP_NAME="$*"
 fi
 
-if [[ -z $APP_NAME ]]; then
+if [[ -z $APP_NAME || $APP_NAME == *[[:cntrl:]/]* ]]; then
   echo "You must select a web app to remove."
   exit 1
 fi

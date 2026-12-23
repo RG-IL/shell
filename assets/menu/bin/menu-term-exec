@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Launch a command in the user's configured terminal emulator with optional
 # app-id and title flags. Resolves terminal in order:
-#   $CAELESTIA_TERMINAL (from general.apps.terminal) -> $TERMINAL -> common terminals.
+#   Configured argument vector, legacy terminal variables, then common terminals.
 #
 # Usage: menu-term-exec [--class <id>] [--title <title>] -- <cmd> [args...]
 
@@ -36,7 +36,9 @@ if (( $# == 0 )); then
 fi
 
 term_cmd=()
-if [[ -n ${CAELESTIA_TERMINAL:-} ]]; then
+if [[ -n ${CAELESTIA_TERMINAL_ARGS:-} ]]; then
+  IFS=$'\x1f' read -ra term_cmd <<<"$CAELESTIA_TERMINAL_ARGS"
+elif [[ -n ${CAELESTIA_TERMINAL:-} ]]; then
   read -ra term_cmd <<<"$CAELESTIA_TERMINAL"
 elif [[ -n ${TERMINAL:-} ]]; then
   read -ra term_cmd <<<"$TERMINAL"

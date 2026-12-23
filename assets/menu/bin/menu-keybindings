@@ -427,7 +427,7 @@ modmask_to_text() {
 # Also do some pre-processing:
 # - Fill missing Lua code:... keys and __lua dispatch metadata from the Lua source cache
 # - Map numeric modifier key mask to a textual rendition
-# - Output comma-separated values that the parser can understand
+# - Keep the unit separator used by the Hyprland reader
 dynamic_bindings() {
   local modmask key keycode description dispatcher arg modifiers cache_key
 
@@ -485,7 +485,7 @@ dynamic_bindings() {
 
       modifiers=$(modmask_to_text "$modmask")
 
-      printf '%s,%s,%s,%s,%s\n' "$modifiers" "$key" "$description" "$dispatcher" "$arg"
+      printf '%s\x1f%s\x1f%s\x1f%s\x1f%s\n' "$modifiers" "$key" "$description" "$dispatcher" "$arg"
     done
 }
 
@@ -494,12 +494,12 @@ dynamic_bindings() {
 # Parse and format keybindings
 #
 # `awk` does the heavy lifting:
-# - Set the field separator to a comma ','.
+# - Keep commas in descriptions and command arguments with a unit separator.
 # - Joins the key combination (e.g., "SUPER + Q").
 # - Joins the command that the key executes.
 # - Prints display text and dispatch metadata as tab-separated fields.
 parse_binding_records() {
-  awk -F, '
+  awk -F $'\x1f' '
 {
     # The column every row pads its chords to. Nothing is allowed past it: the
     # menu renders in monospace, and a row that overruns pushes its arrow out
@@ -517,11 +517,7 @@ parse_binding_records() {
     action = $3;
     dispatcher = $4;
 
-    # Reconstruct the dispatcher arg from the remaining fields
-    arg = "";
-    for (i = 5; i <= NF; i++) {
-        arg = arg $i (i < NF ? "," : "");
-    }
+    arg = $5;
 
     if (action == "") {
         # Reconstruct the command from the remaining fields
@@ -576,7 +572,7 @@ output_binding_records_uncached() {
 
 keybindings_cache_key() {
   {
-    printf 'v15\n'
+    printf 'v16\n'
     hyprctl devices 2>/dev/null | grep -F 'active keymap:'
     hyprctl binds 2>/dev/null
   } | sha256sum | awk '{ print $1 }'

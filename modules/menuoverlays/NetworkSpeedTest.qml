@@ -48,7 +48,6 @@ Item {
     function close() {
         root.opened = false;
         root.pendingRun = false;
-        phaseTimer.stop();
         root.phase = "";
         root.running = false;
         if (speedTestProc.running) {
@@ -93,17 +92,6 @@ Item {
         stderrText = "";
         speedTestProc.command = ["bash", "-c", `export PATH="${root.binPath}:$PATH"; exec menu-network-speedtest "$1"`, "menu-network-speedtest", nextPhase];
         speedTestProc.running = true;
-        phaseTimer.restart();
-    }
-
-    function stopPhase() {
-        phaseTimer.stop();
-        if (speedTestProc.running) {
-            expectedStop = true;
-            speedTestProc.running = false;
-            return;
-        }
-        finishPhase();
     }
 
     function finishPhase() {
@@ -134,8 +122,6 @@ Item {
         }
 
         onExited: (exitCode, exitStatus) => {
-            phaseTimer.stop();
-
             if (root.pendingRun) {
                 root.pendingRun = false;
                 root.expectedStop = false;
@@ -144,7 +130,8 @@ Item {
                 return;
             }
 
-            if (!root.expectedStop && exitCode !== 0) {
+            const sample = root.phase === "down" ? root.downloadMbps : root.uploadMbps;
+            if (!root.expectedStop && (exitCode !== 0 || !sample)) {
                 root.error = root.stderrText || "Speed test failed";
                 root.phase = "";
                 root.running = false;
@@ -154,16 +141,6 @@ Item {
             root.expectedStop = false;
             root.finishPhase();
         }
-    }
-
-    Timer {
-        id: phaseTimer
-
-        // Match the disk speed test's 8s per phase so the two open side by
-        // side finish at roughly the same time.
-        interval: 8000
-        repeat: false
-        onTriggered: root.stopPhase()
     }
 
     Process {

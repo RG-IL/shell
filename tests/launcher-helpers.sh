@@ -33,4 +33,98 @@ file=$(<"$HOME/opened")
 touch -d '2 hours ago' "$file"
 "$bin/menu-clipboard-image" create >/dev/null
 [[ ! -e $file ]]
+# A failing decoder may have already written a partial entry.
+printf '#!/bin/bash\ncat >"$HOME/copied"\n' > "$tmp/bin/wl-copy"
+chmod +x "$tmp/bin/wl-copy"
+echo original > "$HOME/copied"
+if FAIL=1 "$bin/menu-clipboard-image" restore 2; then exit 1; fi
+grep -qx original "$HOME/copied"
+"$bin/menu-clipboard-image" restore 2
+[[ $(<"$HOME/copied") == image ]]
+printf '#!/bin/bash\nprintf "%%s" "$FULL_URL"\n' > "$tmp/bin/cliphist"
+export FULL_URL="https://example.org/$(printf '%0300d' 1)?key=123"
+"$bin/menu-clipboard-image" url 3
+[[ $(<"$HOME/opened") == "$FULL_URL" ]]
+if FULL_URL=file:///tmp/example "$bin/menu-clipboard-image" url 3; then exit 1; fi
+
+# Preserve both the terminal path and an argument with spaces.
+printf '#!/bin/bash\nprintf "%%s\\n" "$@"\n' > "$tmp/bin/test terminal"
+chmod +x "$tmp/bin/test terminal"
+args=$(CAELESTIA_TERMINAL_ARGS="$tmp/bin/test terminal"$'\x1fMy profile' "$bin/menu-term-exec" -- true)
+[[ $args == $'My profile\n-e\ntrue' ]]
+
+# Fail every fetch, even after writing junk. No private link goes to an icon service.
+cat > "$tmp/bin/curl" <<'FAKE'
+#!/bin/bash
+echo "$*" >> "$HOME/requests"
+while (( $# )); do
+    if [[ $1 == -o ]]; then echo junk > "$2"; break; fi
+    shift
+done
+exit 1
+FAKE
+chmod +x "$tmp/bin/curl"
+icons="$XDG_DATA_HOME/icons/hicolor/256x256/apps"
+echo original > "$icons/example.png"
+if "$bin/menu-webapp-install" Example 'https://example.org/path?private=yes' ''; then exit 1; fi
+grep -qx original "$icons/example.png"
+grep -q 'https://example.org/favicon.ico' "$HOME/requests"
+if grep -q 'google.com' "$HOME/requests"; then exit 1; fi
+"$bin/menu-webapp-install" Custom https://example.org firefox "firefox --private-window"
+grep -Fxq 'X-Caelestia-Menu-Launcher=webapp' "$apps/Custom.desktop"
+
+# Exercise package selection and decimal timers without granting privileges.
+printf '#!/bin/bash\n[[ $1 == -Q ]] && echo "native 1.0"\n' > "$tmp/bin/pacman"
+printf '#!/bin/bash\necho "$*" > "$HOME/remove"\n' > "$tmp/bin/sudo"
+chmod +x "$tmp/bin/"{pacman,sudo}
+printf '#!/bin/bash\ncat\n' > "$tmp/bin/fzf"
+chmod +x "$tmp/bin/fzf"
+"$bin/menu-pkg-remove"
+grep -Fxq 'pacman -Rns -- native' "$HOME/remove"
+ln -sf /usr/bin/true "$tmp/bin/notify-send"
+"$bin/menu-reminder" 08
+"$bin/menu-reminder" 010
+test -f "$(echo "$XDG_RUNTIME_DIR"/caelestia-menu-reminders/*-480s-*.meta)"
+test -f "$(echo "$XDG_RUNTIME_DIR"/caelestia-menu-reminders/*-600s-*.meta)"
+
+# A connected network can lack a default route.
+ln -s /usr/bin/false "$tmp/bin/ip"
+cat > "$tmp/bin/nmcli" <<'FAKE'
+#!/bin/bash
+case "$*" in
+  *device\ status*) echo 'wifi0:wifi:connected' ;;
+  *GENERAL.CON-UUID*) echo uuid ;;
+  *) printf 'Test network\nnone\n\nno\n\n' ;;
+esac
+FAKE
+chmod +x "$tmp/bin/nmcli"
+"$bin/menu-network-qr" --meta > "$HOME/matrix"
+grep -Fxq $'meta\twifi0\tnopass\tTest network' "$HOME/matrix"
+
+# Endpoint discovery succeeds, then every worker fails.
+rm "$tmp/bin/ip"
+printf '#!/bin/bash\necho "default dev lo"\n' > "$tmp/bin/ip"
+cat > "$tmp/bin/curl" <<'FAKE'
+#!/bin/bash
+if [[ $* == *api.fast.com* ]]; then
+    echo '{"targets":[{"url":"https://example.org/download"}]}'
+else
+    exit 1
+fi
+FAKE
+chmod +x "$tmp/bin/ip"
+if "$bin/menu-network-speedtest" down 2 > "$HOME/samples" 2> "$HOME/errors"; then exit 1; fi
+grep -q 'All speed test connections failed' "$HOME/errors"
+[[ ! -s $HOME/samples ]]
+
+cat > "$tmp/bin/hyprctl" <<'FAKE'
+#!/bin/bash
+case $1 in
+    devices) echo 'active keymap: English' ;;
+    binds) printf 'bind\n\tmodmask: 64\n\tkey: B\n\tkeycode: 0\n\tdescription: Browser, work\n\tdispatcher: exec\n\targ: foo a,b\n' ;;
+esac
+FAKE
+chmod +x "$tmp/bin/hyprctl"
+"$bin/menu-keybindings" --records > "$HOME/bindings"
+grep -Fq $'Browser, work\texec\tfoo a,b' "$HOME/bindings"
 echo 'Launcher helper tests passed'

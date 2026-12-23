@@ -27,17 +27,10 @@ icon_name_from_ref() {
   fi
 }
 
-install_user_icon() {
-  local source="$1"
-  local name="$2"
-  local ext="${source##*.}"
-
-  [[ $ext == "$source" ]] && ext="png"
-  mkdir -p "$ICON_DIR"
-  cp "$source" "$ICON_DIR/$name.$ext"
-  gtk-update-icon-cache "$HOME/.local/share/icons/hicolor" &>/dev/null || true
-  printf '%s\n' "$name"
-}
+# Stage replacements until the desktop entry passes validation.
+mkdir -p "$ICON_DIR"
+stage=$(mktemp -d "$ICON_DIR/.webapp.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
 
 download_icon() {
   curl -fsSL --max-time 10 -o "$2" "$1" 2>/dev/null &&
@@ -47,10 +40,10 @@ download_icon() {
 fetch_site_icon() {
   local site_url="$1" dest="$2"
   local origin page icon_url
-  origin=$(sed -E 's|^(https?://[^/]+).*|\1|' <<<"$site_url")
+  origin=$(sed -E 's|^(https?://[^/?#]+).*|\1|' <<<"$site_url")
 
   # Prefer the site's own high-res icon (apple-touch-icon is typically 180px+),
-  # then the well-known path, then Google's favicon service as a last resort.
+  # then the site's own default icons.
   page=$(curl -fsSL --max-time 5 "$site_url" 2>/dev/null | head -c 100000 | tr '\n' ' ')
   icon_url=$(grep -oiE "<link[^>]*rel=[\"'][^\"']*apple-touch-icon[^\"']*[\"'][^>]*>" <<<"$page" |
     grep -oiE "href=[\"'][^\"']+" | head -1 | sed -E "s/^href=[\"']//")
@@ -64,7 +57,7 @@ fetch_site_icon() {
 
   { [[ -n $icon_url ]] && download_icon "$icon_url" "$dest"; } ||
     download_icon "$origin/apple-touch-icon.png" "$dest" ||
-    download_icon "https://www.google.com/s2/favicons?domain=${site_url}&sz=256" "$dest"
+    download_icon "$origin/favicon.ico" "$dest"
 }
 
 if (( $# < 3 )); then
@@ -77,12 +70,11 @@ if (( $# < 3 )); then
 
   desktop_target webapp
   # Try to fetch the site's icon automatically first.
-  mkdir -p "$ICON_DIR"
   ICON_VALUE=$(safe_icon_name "$APP_NAME")
-  if fetch_site_icon "$APP_URL" "$ICON_DIR/$ICON_VALUE.png"; then
-    gtk-update-icon-cache "$HOME/.local/share/icons/hicolor" &>/dev/null || true
-    ICON_REF="$ICON_VALUE"
+  if fetch_site_icon "$APP_URL" "$stage/icon.png"; then
+    ICON_REF="$stage/icon.png"
   else
+    rm -f "$stage/icon.png"
     ICON_REF=$(gum input --prompt "Icon URL/name> " --placeholder "Could not fetch favicon automatically. Enter PNG icon URL or icon name")
   fi
 
@@ -119,22 +111,24 @@ fi
 [[ $APP_URL != *[[:cntrl:]]* && $ICON_REF != *[[:cntrl:]]* && $MIME_TYPES != *[[:cntrl:]]* ]] || exit 1
 if [[ -z $ICON_REF ]]; then
   ICON_VALUE=$(safe_icon_name "$APP_NAME")
-  mkdir -p "$ICON_DIR"
-  if ! fetch_site_icon "$APP_URL" "$ICON_DIR/$ICON_VALUE.png"; then
+  if ! fetch_site_icon "$APP_URL" "$stage/icon.png"; then
     echo "Error: Failed to download icon."
     exit 1
   fi
-  gtk-update-icon-cache "$HOME/.local/share/icons/hicolor" &>/dev/null || true
 elif [[ $ICON_REF =~ ^https?:// ]]; then
   ICON_VALUE=$(safe_icon_name "$APP_NAME")
-  mkdir -p "$ICON_DIR"
-  if ! download_icon "$ICON_REF" "$ICON_DIR/$ICON_VALUE.png"; then
+  if ! download_icon "$ICON_REF" "$stage/icon.png"; then
     echo "Error: Failed to download icon."
     exit 1
   fi
-  gtk-update-icon-cache "$HOME/.local/share/icons/hicolor" &>/dev/null || true
 elif [[ -f $ICON_REF ]]; then
-  ICON_VALUE=$(install_user_icon "$ICON_REF" "$(safe_icon_name "$APP_NAME")")
+  ICON_VALUE=$(safe_icon_name "$APP_NAME")
+  [[ $(file -b --mime-type -- "$ICON_REF") == image/* ]] || exit 1
+  if [[ $ICON_REF != "$stage/icon.png" ]]; then
+    ext=${ICON_REF##*.}
+    [[ $ext =~ ^[a-zA-Z0-9]+$ ]] || ext=png
+    cp -- "$ICON_REF" "$stage/icon.$ext"
+  fi
 else
   # Bundled Omarchy icons are package-owned under /usr/share/icons/hicolor.
   # Accept either "HEY" or the historical "HEY.png" argument form.
@@ -160,13 +154,17 @@ Type=Application
 Icon=$ICON_VALUE
 StartupNotify=true
 EOF
-  if [[ -z $CUSTOM_EXEC ]]; then
-    printf 'X-Caelestia-Menu-Launcher=webapp\n'
-  fi
+  echo X-Caelestia-Menu-Launcher=webapp
   if [[ -n $MIME_TYPES ]]; then
     printf 'MimeType=%s\n' "$MIME_TYPES"
   fi
 } | publish_desktop
+
+for icon in "$stage"/icon.*; do
+  [[ -f $icon ]] || continue
+  mv -fT -- "$icon" "$ICON_DIR/$ICON_VALUE.${icon##*.}"
+  gtk-update-icon-cache "$HOME/.local/share/icons/hicolor" &>/dev/null || true
+done
 
 # Refresh the menu's Remove conditions so the new app shows up immediately.
 qs -c caelestia ipc call menu refresh &>/dev/null || true

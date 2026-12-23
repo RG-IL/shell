@@ -12,7 +12,7 @@ export PATH="$BIN_DIR:$PATH"
 
 direction="${1:-}"
 # Self-terminate instead of streaming forever: 8s matches the disk test's
-# phase and the overlay's kill timer. Override via env or second arg.
+# phase. Override via env or second arg.
 max_seconds=${CAELESTIA_SPEEDTEST_SECONDS:-8}
 [[ ${2:-} =~ ^[0-9]+$ ]] && max_seconds=$2
 probe=1.1.1.1
@@ -51,7 +51,7 @@ fi
 fast_token="${CAELESTIA_FAST_TOKEN:-YXNkZmFzZGxmbnNkYWZoYXNkZmhrYWxm}"
 fast_api_url="https://api.fast.com/netflix/speedtest/v2?https=true&token=$fast_token&urlCount=$url_count"
 
-fast_urls=$(curl -fsS "$fast_api_url" 2>/dev/null | jq -r '.targets[]?.url // empty')
+fast_urls=$(curl -fsS --max-time 10 "$fast_api_url" 2>/dev/null | jq -r '.targets[]?.url // empty')
 
 if [[ -z $fast_urls ]]; then
   echo "Failed to fetch speed test endpoints" >&2
@@ -113,11 +113,13 @@ any_alive() {
   return 1
 }
 
-while any_alive; do
-  if (( SECONDS >= max_seconds )); then
-    break
-  fi
+SECONDS=0
+while (( SECONDS < max_seconds )); do
   sleep 1
+  if ! any_alive; then
+    echo "All speed test connections failed" >&2
+    exit 1
+  fi
   rx_after=$(cat "/sys/class/net/$iface/statistics/rx_bytes")
   tx_after=$(cat "/sys/class/net/$iface/statistics/tx_bytes")
 

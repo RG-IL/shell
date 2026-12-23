@@ -212,6 +212,7 @@ else
   dur_minutes=$duration
   dur_seconds=0
 fi
+dur_minutes=$((10#$dur_minutes))
 dur_seconds=$((10#$dur_seconds))
 
 if ((dur_seconds > 59)); then
