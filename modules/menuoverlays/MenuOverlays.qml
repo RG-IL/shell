@@ -10,6 +10,8 @@ import qs.modules.launcher.services
 Scope {
     id: root
 
+    property var pendingMenu: null
+
     readonly property bool netOpen: networkSpeedTest.opened
     readonly property bool diskOpen: diskSpeedTest.opened
     readonly property bool qrOpen: wifiQrOverlay.opened
@@ -108,6 +110,13 @@ Scope {
     }
 
     Connections {
+        function onConditionsReady(success: bool): void {
+            const pending = root.pendingMenu;
+            root.pendingMenu = null;
+            if (pending && success && pending.screen && MenuService.accessible(pending.route) && pending.screen.navigation.openMenu(pending.route))
+                pending.screen.launcher = true;
+        }
+
         function onOverlayRequested(name: string): void {
             if (name === "speedtest")
                 networkSpeedTest.open();
@@ -127,13 +136,20 @@ Scope {
             const screenState = ShellState.forActive();
             if (!screenState)
                 return "error";
-            if (!MenuService.accessible(route) || !screenState.navigation.openMenu(route))
+            root.pendingMenu = null;
+            if (route && screenState.navigation.menuAvailable) {
+                root.pendingMenu = { screen: screenState, route };
+                MenuService.evalConds(true);
+                return "ok";
+            }
+            if (!screenState.navigation.openMenu(route))
                 return "disabled";
             screenState.launcher = true;
             return "ok";
         }
 
         function toggle(): string {
+            root.pendingMenu = null;
             if (!GlobalConfig.launcher.menu.enabled)
                 return "disabled";
             const screenState = ShellState.forActive();

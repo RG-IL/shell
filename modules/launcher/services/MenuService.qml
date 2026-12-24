@@ -45,6 +45,7 @@ Singleton {
     property bool _condsQueued: false
     property real _lastCondRun: 0
 
+    signal conditionsReady(bool success)
     signal overlayRequested(string name)
 
     function rebuildTree(): void {
@@ -70,6 +71,7 @@ Singleton {
         }
 
         const next = {
+            ready: true,
             tree,
             error: message ? `${file.path}\n${message}` : ""
         };
@@ -77,7 +79,7 @@ Singleton {
             root.userSource = next;
         else
             root.bundledSource = next;
-        if (tree !== current.tree)
+        if (!current.ready || tree !== current.tree)
             root.rebuildTree();
         if (next.error && next.error !== current.error) {
             console.warn(next.error);
@@ -587,10 +589,8 @@ Singleton {
     }
 
     function evalConds(force = false): void {
-        const conds = MenuModel.conditions(root.rootChildren());
-        if (conds.length === 0)
+        if (!root.bundledSource.ready || !root.userSource.ready)
             return;
-
         if (condProc.running) {
             root._condsQueued = true;
             return;
@@ -598,6 +598,12 @@ Singleton {
         if (!force && Date.now() - root._lastCondRun < 5000)
             return;
         root._condsQueued = false;
+        const conds = MenuModel.conditions(root.rootChildren());
+        if (conds.length === 0) {
+            root.conds = {};
+            root.conditionsReady(true);
+            return;
+        }
 
         const pathExport = `export PATH=${MenuModel.shellQuote(`${root.userBinDir}:${root.bundledBinDir}`)}:"$PATH"`;
         const script = `${pathExport}\n${conds.map((c, i) => `if ${c} >/dev/null 2>&1; then printf '%s\\t%s\\n' "${i}" true; else printf '%s\\t%s\\n' "${i}" false; fi`).join("\n")}`;
@@ -649,9 +655,12 @@ Singleton {
         }
 
         onExited: (exitCode, exitStatus) => {
+            if (root._condsQueued) {
+                root.evalConds(true);
+                return;
+            }
             if (exitCode !== 0 || exitStatus !== 0) {
-                if (root._condsQueued)
-                    root.evalConds(true);
+                root.conditionsReady(false);
                 return;
             }
             const map = {};
@@ -666,8 +675,7 @@ Singleton {
             root.condRevision += 1;
             root._lastCondRun = Date.now();
             condProc.collected = "";
-            if (root._condsQueued)
-                root.evalConds(true);
+            root.conditionsReady(true);
         }
     }
 
