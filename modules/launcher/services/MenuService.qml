@@ -41,6 +41,7 @@ Singleton {
     property var conds: ({})
     property int condRevision: 0
     property var bindings: []
+    readonly property var visibleIds: MenuModel.visibleIds(tree, conds, options)
 
     property bool _condsQueued: false
     property real _lastCondRun: 0
@@ -111,10 +112,8 @@ Singleton {
     }
 
     function childrenOf(id: string): var {
-        if (id === "")
-            return root.rootChildren().filter(n => !n.id.includes("."));
-        const prefix = `${id}.`;
-        return root.rootChildren().filter(n => n.id.startsWith(prefix) && !n.id.slice(prefix.length).includes("."));
+        const prefix = id ? `${id}.` : "";
+        return root.rootChildren().filter(n => root.visibleIds.has(n.id) && n.id.startsWith(prefix) && !n.id.slice(prefix.length).includes("."));
     }
 
     function nodeAt(path: string): var {
@@ -129,7 +128,7 @@ Singleton {
     }
 
     function accessible(path: string): bool {
-        return MenuModel.accessible(root.tree, path, root.conds, root.options);
+        return (!path || root.visibleIds.has(path.split("/").join("."))) && MenuModel.accessible(root.tree, path, root.conds, root.options);
     }
 
     function condPasses(cond: var): bool {
@@ -148,9 +147,9 @@ Singleton {
         return !!node.disabled && root.conds[node.disabled] === true;
     }
 
-    function breadcrumb(route: string, showKeybindings: bool): string {
+    function breadcrumb(route: string, showKeybindings: bool, category: string): string {
         if (showKeybindings)
-            return Tr.tr("Keybindings");
+            return Tr.tr("Keybindings") + (category ? " › " + category : "");
         if (route === "")
             return "";
         const parts = [];
@@ -288,19 +287,11 @@ Singleton {
         return parts.join(" › ");
     }
 
-    function rowsFor(query: string, route: string, showKeybindings: bool): var {
+    function rowsFor(query: string, route: string, showKeybindings: bool, category: string): var {
         if (!root.accessible(route))
             return [];
-        if (showKeybindings) {
-            const q = query.trim().toLowerCase();
-            return root.bindings.filter(b => q === "" || b.display.toLowerCase().includes(q)).map(b => ({
-                        type: "binding",
-                        label: b.display,
-                        icon: "keyboard",
-                        dispatcher: b.dispatcher,
-                        arg: b.arg
-                    }));
-        }
+        if (showKeybindings)
+            return MenuModel.bindingRows(root.bindings, query, category);
 
         const needle = query.trim().toLowerCase();
 
@@ -685,7 +676,7 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 const rows = [];
-                const lines = text.trim().split("\n");
+                const lines = text.split("\n");
                 for (let i = 0; i < lines.length; i++) {
                     const parts = lines[i].split("\t");
                     if (parts.length < 3)

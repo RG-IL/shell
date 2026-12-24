@@ -122,7 +122,7 @@ Item {
         bottomPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
 
         placeholderText: list.hintText
-        crumbText: list.showMenu ? MenuService.breadcrumb(root.navigation.route, root.navigation.showKeybindings) : ""
+        crumbText: list.showMenu ? MenuService.breadcrumb(root.navigation.route, root.navigation.showKeybindings, root.navigation.bindingCategory) : ""
         onTextChanged: if (root.navigation.text !== text)
             root.navigation.text = text
         onCrumbClicked: root.navigation.back()
@@ -189,9 +189,9 @@ Item {
                 }
             }
 
-            if (event.key === Qt.Key_Right && !event.modifiers && list.showMenu && cursorPosition === text.length && root.navigation.menuQuery !== "") {
+            if (event.key === Qt.Key_Right && !event.modifiers && list.showMenu && cursorPosition === text.length) {
                 const currentItem = list.currentList?.currentItem;
-                if (currentItem?.modelData?.type !== "submenu")
+                if (currentItem?.modelData?.type !== "submenu" && currentItem?.modelData?.internal !== "keybindings")
                     return;
                 list.currentList.enterRow(currentItem.modelData);
                 event.accepted = true;

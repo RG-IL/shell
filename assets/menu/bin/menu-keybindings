@@ -173,6 +173,11 @@ end
 local function describe_exec(cmd)
   local labels = {
     ["ghostty"] = "Terminal",
+    ["ghostty +new-window"] = "Terminal",
+    ["hyprctl switchxkblayout all next"] = "Switch keyboard layout",
+    ["caelestia shell -k"] = "Stop Caelestia",
+    ['"$HOME/.local/bin/caelestia-shell-pr"'] = "Restart Caelestia",
+    ['"$HOME/.local/bin/clipboard-type-latest"'] = "Type latest clipboard entry",
     ["thunar"] = "File manager",
     ["browser=$(xdg-settings get default-web-browser); gtk-launch \"${browser%.desktop}\""] = "Browser",
     ["pwvucontrol"] = "Audio settings",
@@ -218,6 +223,8 @@ local function describe_expr(expr)
     local target = fargs:match('"caelestia:([^"]+)"')
     local labels = {
       launcher = "Open the launcher",
+      quickChat = "Quick Chat",
+      clipboard = "Clipboard history",
       session = "Open the session menu",
       sidebar = "Toggle the sidebar",
       clearNotifs = "Clear notifications",
@@ -286,7 +293,7 @@ local function describe_expr(expr)
     if fn == "next" then return "Cycle to the next window group" end
     if fn == "prev" then return "Cycle to the previous window group" end
     if fn == "toggle" then return "Toggle the window group" end
-    if fn == "lock_active" then return "Lock the active window group" end
+    if fn == "lock_active" or fn == "lock" then return "Lock the active window group" end
     return nil
   end
 
@@ -327,6 +334,40 @@ local function dsp_proxy(path)
   })
 end
 
+-- Lua closures have no dispatchable command. Match the configured chord
+-- against Caelestia's variables without calling the bound function.
+local function callback_label(mask, key)
+  local vars = package.loaded.variables or {}
+  local numbered = {
+    kbGoToWs = "Go to workspace", kbGoToWsGroup = "Go to workspace group",
+    kbMoveWinToWs = "Move window to workspace", kbMoveWinToWsSilent = "Move window silently to workspace",
+    kbMoveWinToWsGroup = "Move window to workspace group",
+  }
+  if key:match("^%d$") then
+    for name, label in pairs(numbered) do
+      if vars[name] and split_keys(vars[name]) == mask then
+        return label .. " " .. (key == "0" and "10" or key)
+      end
+    end
+  end
+  local labels = {
+    kbLock = "Lock the screen", kbRestoreLock = "Restore lock screen",
+    kbWindowDecreaseWidth = "Decrease window width", kbWindowIncreaseWidth = "Increase window width",
+    kbWindowDecreaseHeight = "Decrease window height", kbWindowIncreaseHeight = "Increase window height",
+    kbNormalizeWindow = "Reset window size and position", kbWindowPip = "Picture in picture",
+    kbWindowFakeFullscreen = "Toggle fake fullscreen", kbSpecialWs = "Toggle scratchpad",
+    kbSystemMonitorWs = "System monitor", kbMusicWs = "Music", kbCommunicationWs = "Communication", kbTodoWs = "Tasks",
+  }
+  for name, label in pairs(labels) do
+    local keys = vars[name]
+    for _, chord in ipairs(type(keys) == "table" and keys or {keys}) do
+      local mods, symbol = split_keys(chord)
+      if mods == mask and symbol == key then return label end
+    end
+  end
+  return "Custom shortcut"
+end
+
 local noop
 noop = setmetatable({}, {
   __index = function()
@@ -350,17 +391,16 @@ hl = setmetatable({
       if type(bind_dispatcher) == "table" and bind_dispatcher.__menu_dispatcher then
         kind = bind_dispatcher.kind or ""
         arg = bind_dispatcher.arg or bind_dispatcher.expr or ""
+      elseif type(bind_dispatcher) == "function" then
+        kind = "reference"
       elseif type(bind_dispatcher) == "string" and bind_dispatcher ~= "" then
         kind = "exec"
         arg = bind_dispatcher
       end
 
-      -- Caelestia binds carry no descriptions; label the dispatchers the
-      -- config actually uses in words, and fall back to the raw expression
-      -- for anything else. Anonymous Lua functions stay hidden.
       local description = opts.description
       if description == nil or description == "" then
-        description = describe(kind, arg) or tostring(arg):gsub("^hl%.dsp%.", "")
+        description = kind == "reference" and callback_label(modmask, key) or describe(kind, arg) or tostring(arg):gsub("^hl%.dsp%.", "")
       end
 
       if description and description ~= "" then
@@ -455,6 +495,13 @@ dynamic_bindings() {
 
       if [[ -z $key && -n $description ]]; then
         key="${LUA_BIND_KEY_MAP["$modmask,$description"]:-}"
+      fi
+
+      if [[ $dispatcher == function:* ]]; then
+        cache_key="$modmask,$key"
+        description="${description:-${LUA_BIND_KEY_MAP[$cache_key]:-Custom shortcut}}"
+        dispatcher=reference
+        arg=""
       fi
 
       if [[ $dispatcher == "__lua" || $dispatcher == "HL.Dispatcher"* ]] && [[ -n $key ]]; then
@@ -572,7 +619,7 @@ output_binding_records_uncached() {
 
 keybindings_cache_key() {
   {
-    printf 'v16\n'
+    printf 'v18\n'
     hyprctl devices 2>/dev/null | grep -F 'active keymap:'
     hyprctl binds 2>/dev/null
   } | sha256sum | awk '{ print $1 }'
@@ -683,6 +730,7 @@ dispatch_binding() {
     lua)
       [[ -n $arg ]] && hyprctl dispatch "$arg"
       ;;
+    reference) return 0 ;;
     "") return 1 ;;
     *)
       if [[ -n $arg ]]; then

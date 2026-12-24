@@ -153,3 +153,58 @@ function accessible(tree, path, guards, options) {
     }
     return true;
 }
+
+// Start at visible leaves so an empty branch disappears all the way up.
+// Providers populate their own children only when opened.
+function visibleIds(tree, guards, options) {
+    const visible = new Set();
+    for (const [id, node] of Object.entries(tree ?? {})) {
+        if (!node || !(node.provider || node.action || node.internal))
+            continue;
+        if (node.enabled === false || (node.when && !guards[node.when]) || !allowed(node.internal, options))
+            continue;
+        const parent = id.slice(0, Math.max(0, id.lastIndexOf(".")));
+        if (!accessible(tree, parent, guards, options))
+            continue;
+        let current = id;
+        while (current && !visible.has(current)) {
+            visible.add(current);
+            current = current.slice(0, Math.max(0, current.lastIndexOf(".")));
+        }
+    }
+    return visible;
+}
+
+function bindingGroup(label) {
+    if (/workspace|scratchpad/i.test(label)) return "Workspaces";
+    if (/window|fullscreen|floating|maximize|picture in picture|^focus /i.test(label)) return "Windows";
+    if (/volume|media|mute|audio|brightness/i.test(label)) return "Media & brightness";
+    if (/clipboard|screenshot|record |color|copy|paste|emoji/i.test(label)) return "Capture & clipboard";
+    if (/lock|sleep|session|keyboard|caelestia|notification/i.test(label)) return "System";
+    return "Apps & tools";
+}
+
+function bindingRows(bindings, query, group) {
+    const needle = query.trim().toLowerCase();
+    const groups = new Map();
+    const rows = [];
+    for (const binding of bindings) {
+        const [keys, ...parts] = binding.display.split(" → ");
+        const label = parts.join(" → ") || binding.display;
+        const category = bindingGroup(label);
+        if (group && group !== category)
+            continue;
+        if (!needle && !group) {
+            groups.set(category, (groups.get(category) || 0) + 1);
+            continue;
+        }
+        const chord = keys.trim();
+        if (!(chord + " " + label + " " + category).toLowerCase().includes(needle))
+            continue;
+        rows.push({type: "binding", icon: "keyboard", label, desc: binding.dispatcher === "reference" ? chord + " · Shortcut only" : chord,
+            dispatcher: binding.dispatcher, arg: binding.arg});
+    }
+    for (const [category, count] of groups)
+        rows.push({type: "submenu", icon: "keyboard", label: category, category, desc: count + (count === 1 ? " shortcut" : " shortcuts")});
+    return rows;
+}

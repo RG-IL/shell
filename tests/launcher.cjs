@@ -93,3 +93,27 @@ test("menu routes enforce ancestor, disabled and power settings", () => {
     guards.visible = false;
     assert.equal(menu.accessible(tree, "system.quit", guards, options), false);
 });
+
+test("empty menu branches disappear and return with their guarded entries", () => {
+    const tree = {setup: {}, "setup.network": {}, "setup.network.qr": {internal: "wifiqr", when: "wifi"},
+        "setup.security": {}, "setup.security.sudo": {action: "sudo", when: "available"},
+        apps: {provider: "apps"}, empty: {}, "empty.off": {action: "x", enabled: false}};
+    const shown = guards => [...menu.visibleIds(tree, guards, {})].sort();
+    assert.deepEqual(shown({}), ["apps"]);
+    assert.deepEqual(shown({available: true}), ["apps", "setup", "setup.security", "setup.security.sudo"]);
+    assert.deepEqual(shown({wifi: true}), ["apps", "setup", "setup.network", "setup.network.qr"]);
+    tree["setup.network"].when = "networkAvailable";
+    assert.deepEqual(shown({wifi: true}), ["apps"]);
+    assert.deepEqual(shown({}), ["apps"]);
+});
+
+test("shortcut categories retain cross-category search and dispatch arguments", () => {
+    const bindings = [
+        {display: "SUPER + 1  → Go to workspace 1", dispatcher: "reference"},
+        {display: "SUPER + K  → Screenshot", dispatcher: "exec", arg: "capture region"}
+    ];
+    assert.deepEqual(Array.from(menu.bindingRows(bindings, "", ""), r => r.category), ["Workspaces", "Capture & clipboard"]);
+    assert.equal(menu.bindingRows(bindings, "", "Workspaces")[0].dispatcher, "reference");
+    assert.equal(menu.bindingRows(bindings, "screenshot", "")[0].arg, "capture region");
+    assert.equal(menu.bindingRows(bindings, "screenshot", "Workspaces").length, 0);
+});

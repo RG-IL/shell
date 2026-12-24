@@ -137,10 +137,12 @@ cat > "$tmp/bin/hyprctl" <<'FAKE'
 #!/bin/bash
 case $1 in
     devices) echo 'active keymap: English' ;;
-    binds) printf 'bind\n\tmodmask: 64\n\tkey: B\n\tkeycode: 0\n\tdescription: Browser, work\n\tdispatcher: exec\n\targ: foo a,b\n' ;;
+    binds) printf 'bind\n\tmodmask: 64\n\tkey: B\n\tkeycode: 0\n\tdescription: Browser, work\n\tdispatcher: exec\n\targ: foo a,b\nbind\n\tmodmask: 64\n\tkey: L\n\tkeycode: 0\n\tdescription: Lock screen\n\tdispatcher: function: 0xabc\n\targ: 45\n' ;;
 esac
 FAKE
 chmod +x "$tmp/bin/hyprctl"
 "$bin/menu-keybindings" --records > "$HOME/bindings"
 grep -Fq $'Browser, work\texec\tfoo a,b' "$HOME/bindings"
+grep -Fq $'Lock screen\treference' "$HOME/bindings"
+if grep -q '0xabc' "$HOME/bindings"; then exit 1; fi
 echo 'Launcher helper tests passed'

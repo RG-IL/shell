@@ -22,6 +22,13 @@ StyledListView {
         if (!row || row.disabled)
             return;
 
+        if (row.category) {
+            root.navigation.openKeybindings(row.category);
+            return;
+        }
+        if (row.dispatcher === "reference")
+            return;
+
         if (row.type === "submenu") {
             if (row.id === "style.background")
                 root.navigation.openAction("wallpaper");
@@ -86,7 +93,7 @@ StyledListView {
             void MenuService.bindings.length;
             void RuntimeState.inhibitIdle;
             void PersistentState.doNotDisturb;
-            return MenuService.rowsFor(root.navigation.menuQuery, root.navigation.route, root.navigation.showKeybindings);
+            return MenuService.rowsFor(root.navigation.menuQuery, root.navigation.route, root.navigation.showKeybindings, root.navigation.bindingCategory);
         }
         onValuesChanged: root.settle()
     }
@@ -136,6 +143,10 @@ StyledListView {
 
     Connections {
         function onRouteChanged(): void {
+            root.positionViewAtBeginning();
+        }
+
+        function onBindingCategoryChanged(): void {
             root.positionViewAtBeginning();
         }
 
