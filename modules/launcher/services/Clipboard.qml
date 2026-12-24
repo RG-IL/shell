@@ -111,14 +111,13 @@ Singleton {
     }
 
     function openItem(item: var): void {
-        if (openProcess.running)
-            return;
-        if (item.isImage)
-            openProcess.exec([root.entryHelper, "open", String(item.id), item.mime.slice(6)]);
-        else if (/^https?:\/\//i.test(item.content.trim()))
-            openProcess.exec([root.entryHelper, "url", String(item.id)]);
-        else
+        if (!item.isImage && !/^https?:\/\//i.test(item.content.trim())) {
             Toaster.toast(Tr.tr("Nothing to open"), Tr.tr("Plain text entries can only be copied or pasted"), "info");
+            return;
+        }
+        // xdg-open may wait for the viewer. Each request owns its helper.
+        const opener = openProcess.createObject(root);
+        opener.exec(item.isImage ? [root.entryHelper, "open", String(item.id), item.mime.slice(6)] : [root.entryHelper, "url", String(item.id)]);
     }
 
     function deleteItem(item: var): void {
@@ -247,12 +246,17 @@ Singleton {
         target: root.pasteAddress ? Hyprland : null
     }
 
-    Process {
+    Component {
         id: openProcess
 
-        onExited: code => { // qmllint disable signal-handler-parameters
-            if (code !== 0)
-                Toaster.toast(Tr.tr("Open failed"), Tr.tr("Could not open clipboard entry"), "error");
+        Process {
+            id: opener
+
+            onExited: code => { // qmllint disable signal-handler-parameters
+                if (code !== 0)
+                    Toaster.toast(Tr.tr("Open failed"), Tr.tr("Could not open clipboard entry"), "error");
+                opener.destroy();
+            }
         }
     }
 
