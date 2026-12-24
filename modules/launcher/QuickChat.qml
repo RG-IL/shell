@@ -26,7 +26,7 @@ Item {
             input.forceActiveFocus();
     }
     readonly property string page: QuickChatSession.page
-    readonly property string error: QuickChatSession.error
+    readonly property string error: QuickChatSession.error || QuickChatSession.modelError
     readonly property bool busy: QuickChatSession.busy
 
     readonly property bool compact: page === "chat" && !rows.length

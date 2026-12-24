@@ -18,6 +18,8 @@ Singleton {
     property string page: "chat"
     property string request: ""
     property string error: ""
+    property string modelError: ""
+    property bool loadingModels: false
     readonly property bool busy: worker.running
 
     function open(): void {
@@ -40,7 +42,10 @@ Singleton {
     function run(action: string, extra: var): void {
         if (busy)
             return;
-        error = "";
+        loadingModels = action === "models";
+        modelError = "";
+        if (!loadingModels)
+            error = "";
         request = JSON.stringify(Object.assign({
             action: action
         }, extra));
@@ -83,15 +88,22 @@ Singleton {
         rows = items;
     }
 
+    function reportError(message: string): void {
+        if (loadingModels)
+            modelError = message;
+        else
+            error = message;
+    }
+
     function receive(data: var): void {
         if (data.error)
-            error = data.error;
+            reportError(data.error);
         if (data.models) {
             models = data.models;
             if (!models.includes(modelId))
                 modelId = models[0] || "";
             if (!modelId)
-                error = "No free OpenCode models found.";
+                modelError = "No free OpenCode models found.";
         }
         if (data.sessions)
             sessions = data.sessions;
@@ -129,7 +141,7 @@ Singleton {
         onExited: code => {
             stdinEnabled = true;
             if (code !== 0)
-                root.error = "Chat stopped.";
+                root.reportError("Chat stopped.");
         }
     }
 }
