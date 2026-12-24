@@ -116,7 +116,7 @@ Singleton {
             return;
         }
         // xdg-open may wait for the viewer. Each request owns its helper.
-        const opener = openProcess.createObject(root);
+        const opener = openProcess.createObject(root) as Process;
         opener.exec(item.isImage ? [root.entryHelper, "open", String(item.id), item.mime.slice(6)] : [root.entryHelper, "url", String(item.id)]);
     }
 
