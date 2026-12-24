@@ -4,7 +4,7 @@ set -euo pipefail
 bin=$(cd "$(dirname "$0")/../assets/menu/bin" && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-export HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_DATA_HOME="$tmp/.local/share"
+export HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_DATA_HOME="$tmp/custom data"
 export XDG_RUNTIME_DIR="$tmp/run" XDG_CACHE_HOME="$tmp/cache" PATH="$tmp/bin:$PATH"
 mkdir -p "$tmp/bin" "$XDG_RUNTIME_DIR"
 for tool in qs systemd-run; do ln -s /usr/bin/true "$tmp/bin/$tool"; done
@@ -72,6 +72,22 @@ grep -q 'https://example.org/favicon.ico' "$HOME/requests"
 if grep -q 'google.com' "$HOME/requests"; then exit 1; fi
 "$bin/menu-webapp-install" Custom https://example.org firefox "firefox --private-window"
 grep -Fxq 'X-Caelestia-Menu-Launcher=webapp' "$apps/Custom.desktop"
+
+# Even a successful HTTP response can contain HTML instead of an icon.
+sed -i 's/^exit 1$/exit 0/' "$tmp/bin/curl"
+ln -s /usr/bin/true "$tmp/bin/menu-show-logo"
+magick -size 4x4 xc:red "$tmp/sample.png"
+for kind in tui webapp; do
+    if "$bin/menu-$kind-install" Example https://example.org https://example.org/icon; then exit 1; fi
+    grep -qx original "$icons/example.png"
+    [[ ! -e "$apps/Example.desktop" ]]
+    "$bin/menu-$kind-install" Example https://example.org "$tmp/sample.png"
+    icon=$(sed -n 's/^Icon=//p' "$apps/Example.desktop")
+    [[ -s "$icons/$icon.png" && $icon == caelestia-menu-* ]]
+    "$bin/menu-$kind-remove" Example
+    [[ ! -e "$icons/$icon.png" && ! -e "$apps/Example.desktop" ]]
+done
+[[ ! -e "$HOME/.local/share/applications" ]]
 
 # Exercise package selection and decimal timers without granting privileges.
 printf '#!/bin/bash\n[[ $1 == -Q ]] && echo "native 1.0"\n' > "$tmp/bin/pacman"

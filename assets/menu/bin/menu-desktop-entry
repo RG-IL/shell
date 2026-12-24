@@ -1,20 +1,46 @@
 #!/bin/bash
 # Shared desktop entry validation and atomic publication for the two installers.
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}"
+ICON_DIR="$DATA_DIR/icons/hicolor/256x256/apps"
+DESKTOP_DIR="$DATA_DIR/applications"
+
+remove_managed_icon() {
+  if [[ $1 =~ ^caelestia-menu-[a-zA-Z0-9]{12}$ ]]; then
+    rm -f -- "$ICON_DIR/$1.png"
+  fi
+}
+
+stage_icon() {
+  if [[ $1 =~ ^https?:// ]]; then
+    curl -fsSL --max-time 10 -o "$stage/download" -- "$1" || return 1
+  else
+    cp -- "$1" "$stage/download" || return 1
+  fi
+  [[ -s $stage/download && $(file -b --mime-type "$stage/download") == image/* ]] || return 1
+  magick "$stage/download[0]" -thumbnail '256x256>' "$stage/icon.png" || return 1
+  ICON_VALUE="caelestia-menu-${stage##*.}"
+}
+
 desktop_target() {
   local kind=$1
   [[ -n $APP_NAME && $APP_NAME != *[[:cntrl:]/]* ]] || return 1
-  DESKTOP_FILE="$HOME/.local/share/applications/$APP_NAME.desktop"
+  DESKTOP_FILE="$DESKTOP_DIR/$APP_NAME.desktop"
   mkdir -p "$(dirname "$DESKTOP_FILE")"
   command -v desktop-file-validate >/dev/null || {
     echo 'Install desktop-file-utils to validate shortcuts.' >&2
     return 1
   }
+  mkdir -p "$ICON_DIR"
+  stage=$(mktemp -d "$ICON_DIR/.shortcut.XXXXXXXXXXXX")
+  trap 'rm -rf -- "$stage"' EXIT
   ORIGINAL=""
+  OLD_ICON=""
   if [[ -e $DESKTOP_FILE || -L $DESKTOP_FILE ]]; then
     [[ -f $DESKTOP_FILE && ! -L $DESKTOP_FILE ]] || return 1
     ORIGINAL=$(sha256sum < "$DESKTOP_FILE")
     local label='an unrelated shortcut'
     if grep -Fxq "X-Caelestia-Menu-Launcher=$kind" "$DESKTOP_FILE"; then
+      OLD_ICON=$(sed -n 's/^Icon=//p' "$DESKTOP_FILE")
       label="your existing $kind shortcut"
     fi
     [[ -t 0 ]] && gum confirm "Replace $label ($APP_NAME)?" || {
@@ -43,16 +69,25 @@ PY
 }
 
 publish_desktop() (
-  local tmp
   tmp=$(mktemp --suffix=.desktop "$(dirname "$DESKTOP_FILE")/.caelestia-XXXXXXXX")
-  trap 'rm -f -- "$tmp"' EXIT
+  pending=""
+  trap 'rm -f -- "$tmp"; if [[ -n $pending ]]; then rm -f -- "$pending"; fi' EXIT
   cat > "$tmp"
   desktop-file-validate "$tmp"
   chmod 755 "$tmp"
+  if [[ -s $stage/icon.png ]]; then
+    ln -T "$stage/icon.png" "$ICON_DIR/$ICON_VALUE.png"
+    pending="$ICON_DIR/$ICON_VALUE.png"
+  fi
   if [[ -n $ORIGINAL ]]; then
     [[ ! -L $DESKTOP_FILE && $(sha256sum < "$DESKTOP_FILE") == "$ORIGINAL" ]] || exit 1
     mv -T "$tmp" "$DESKTOP_FILE"
   else
     ln -T "$tmp" "$DESKTOP_FILE"
   fi
+  pending=""
+  if [[ $OLD_ICON != "$ICON_VALUE" ]]; then
+    remove_managed_icon "$OLD_ICON"
+  fi
+  gtk-update-icon-cache "$DATA_DIR/icons/hicolor" &>/dev/null || true
 )

@@ -6,7 +6,6 @@
 
 set -euo pipefail
 
-ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
 BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 safe_icon_name() {
@@ -25,18 +24,6 @@ icon_name_from_ref() {
   else
     printf '%s\n' "$name"
   fi
-}
-
-install_user_icon() {
-  local source="$1"
-  local name="$2"
-  local ext="${source##*.}"
-
-  [[ $ext == "$source" ]] && ext="png"
-  mkdir -p "$ICON_DIR"
-  cp "$source" "$ICON_DIR/$name.$ext"
-  gtk-update-icon-cache "$HOME/.local/share/icons/hicolor" &>/dev/null || true
-  printf '%s\n' "$name"
 }
 
 if (( $# != 3 )); then
@@ -65,16 +52,8 @@ desktop_target tui
 [[ $ICON_REF != *[[:cntrl:]]* ]] || exit 1
 APP_EXEC=$(desktop_command "$APP_EXEC")
 
-if [[ $ICON_REF =~ ^https?:// ]]; then
-  ICON_VALUE=$(safe_icon_name "$APP_NAME")
-  mkdir -p "$ICON_DIR"
-  if ! curl -sL -o "$ICON_DIR/$ICON_VALUE.png" "$ICON_REF"; then
-    echo "Error: Failed to download icon."
-    exit 1
-  fi
-  gtk-update-icon-cache "$HOME/.local/share/icons/hicolor" &>/dev/null || true
-elif [[ -f $ICON_REF ]]; then
-  ICON_VALUE=$(install_user_icon "$ICON_REF" "$(safe_icon_name "$APP_NAME")")
+if [[ $ICON_REF =~ ^https?:// || -f $ICON_REF ]]; then
+  stage_icon "$ICON_REF"
 else
   ICON_VALUE=$(icon_name_from_ref "$ICON_REF")
 fi

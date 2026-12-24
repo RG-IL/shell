@@ -7,7 +7,6 @@ set -euo pipefail
 
 BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$BIN_DIR/menu-desktop-entry"
-ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
 
 safe_icon_name() {
   printf '%s\n' "$1" \
@@ -27,18 +26,8 @@ icon_name_from_ref() {
   fi
 }
 
-# Stage replacements until the desktop entry passes validation.
-mkdir -p "$ICON_DIR"
-stage=$(mktemp -d "$ICON_DIR/.webapp.XXXXXXXX")
-trap 'rm -rf -- "$stage"' EXIT
-
-download_icon() {
-  curl -fsSL --max-time 10 -o "$2" "$1" 2>/dev/null &&
-    [[ -s $2 && $(file -b --mime-type "$2") == image/* ]]
-}
-
 fetch_site_icon() {
-  local site_url="$1" dest="$2"
+  local site_url="$1"
   local origin page icon_url
   origin=$(sed -E 's|^(https?://[^/?#]+).*|\1|' <<<"$site_url")
 
@@ -55,9 +44,9 @@ fetch_site_icon() {
   ?*) icon_url="$origin/$icon_url" ;;
   esac
 
-  { [[ -n $icon_url ]] && download_icon "$icon_url" "$dest"; } ||
-    download_icon "$origin/apple-touch-icon.png" "$dest" ||
-    download_icon "$origin/favicon.ico" "$dest"
+  { [[ -n $icon_url ]] && stage_icon "$icon_url"; } ||
+    stage_icon "$origin/apple-touch-icon.png" ||
+    stage_icon "$origin/favicon.ico"
 }
 
 if (( $# < 3 )); then
@@ -70,8 +59,7 @@ if (( $# < 3 )); then
 
   desktop_target webapp
   # Try to fetch the site's icon automatically first.
-  ICON_VALUE=$(safe_icon_name "$APP_NAME")
-  if fetch_site_icon "$APP_URL" "$stage/icon.png"; then
+  if fetch_site_icon "$APP_URL"; then
     ICON_REF="$stage/icon.png"
   else
     rm -f "$stage/icon.png"
@@ -110,25 +98,14 @@ fi
 
 [[ $APP_URL != *[[:cntrl:]]* && $ICON_REF != *[[:cntrl:]]* && $MIME_TYPES != *[[:cntrl:]]* ]] || exit 1
 if [[ -z $ICON_REF ]]; then
-  ICON_VALUE=$(safe_icon_name "$APP_NAME")
-  if ! fetch_site_icon "$APP_URL" "$stage/icon.png"; then
+  if ! fetch_site_icon "$APP_URL"; then
     echo "Error: Failed to download icon."
     exit 1
   fi
-elif [[ $ICON_REF =~ ^https?:// ]]; then
-  ICON_VALUE=$(safe_icon_name "$APP_NAME")
-  if ! download_icon "$ICON_REF" "$stage/icon.png"; then
-    echo "Error: Failed to download icon."
-    exit 1
-  fi
-elif [[ -f $ICON_REF ]]; then
-  ICON_VALUE=$(safe_icon_name "$APP_NAME")
-  [[ $(file -b --mime-type -- "$ICON_REF") == image/* ]] || exit 1
-  if [[ $ICON_REF != "$stage/icon.png" ]]; then
-    ext=${ICON_REF##*.}
-    [[ $ext =~ ^[a-zA-Z0-9]+$ ]] || ext=png
-    cp -- "$ICON_REF" "$stage/icon.$ext"
-  fi
+elif [[ $ICON_REF == "$stage/icon.png" ]]; then
+  : # Already staged by the interactive site lookup.
+elif [[ $ICON_REF =~ ^https?:// || -f $ICON_REF ]]; then
+  stage_icon "$ICON_REF"
 else
   # Bundled Omarchy icons are package-owned under /usr/share/icons/hicolor.
   # Accept either "HEY" or the historical "HEY.png" argument form.
@@ -159,12 +136,6 @@ EOF
     printf 'MimeType=%s\n' "$MIME_TYPES"
   fi
 } | publish_desktop
-
-for icon in "$stage"/icon.*; do
-  [[ -f $icon ]] || continue
-  mv -fT -- "$icon" "$ICON_DIR/$ICON_VALUE.${icon##*.}"
-  gtk-update-icon-cache "$HOME/.local/share/icons/hicolor" &>/dev/null || true
-done
 
 # Refresh the menu's Remove conditions so the new app shows up immediately.
 qs -c caelestia ipc call menu refresh &>/dev/null || true
