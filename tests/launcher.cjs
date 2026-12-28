@@ -138,3 +138,14 @@ test("route preflight rejects invalid branches but leaves dynamic guards for ref
     tree.setup.enabled = false;
     assert.equal(menu.canOpenRoute(tree, "setup/network", {}), false);
 });
+
+test("capture actions use CLI 2 and stopping cannot start a recording", () => {
+    const tree = menu.parseJsonc(fs.readFileSync(__dirname + "/../assets/menu/menu.jsonc", "utf8"));
+    const action = id => tree["trigger.capture." + id].action;
+    assert.equal(action("screenshot"), "caelestia screenshot region -e");
+    assert.equal(action("screenrecord.stop"), "caelestia record stop");
+    for (const [id, target] of [["fullscreen", "screen"], ["region", "region"]]) {
+        assert.equal(action("screenrecord." + id), "caelestia record start " + target);
+        assert.equal(action("screenrecord." + id + "-sound"), "caelestia record start " + target + " -s");
+    }
+});
