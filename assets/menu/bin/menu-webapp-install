@@ -27,29 +27,48 @@ icon_name_from_ref() {
 }
 
 fetch_site_icon() {
-  local site_url="$1"
-  local origin page icon_url
-  origin=$(sed -E 's|^(https?://[^/?#]+).*|\1|' <<<"$site_url")
+  local site_url="$1" page_url icon_url
+  [[ $site_url =~ ^https?:// ]] || return 1
+  page_url=$(curl -fsSL --proto '=http,https' --proto-redir '=http,https' --max-time 5 --max-filesize 4194304 \
+    -o "$stage/page" -w '%{url_effective}' -- "$site_url" 2>/dev/null) || page_url="$site_url"
+  while IFS= read -r icon_url; do
+    download_icon "$icon_url" && return 0
+  done < <(python3 - "${page_url:-$site_url}" "$stage/page" <<'PY'
+from html.parser import HTMLParser
+from sys import argv
+from urllib.parse import urljoin, urlsplit
 
-  # Prefer the site's own high-res icon (apple-touch-icon is typically 180px+),
-  # then the site's own default icons.
-  page=$(curl -fsSL --max-time 5 "$site_url" 2>/dev/null | head -c 100000 | tr '\n' ' ')
-  icon_url=$(grep -oiE "<link[^>]*rel=[\"'][^\"']*apple-touch-icon[^\"']*[\"'][^>]*>" <<<"$page" |
-    grep -oiE "href=[\"'][^\"']+" | head -1 | sed -E "s/^href=[\"']//")
+class Icons(HTMLParser):
+    href = None
 
-  case $icon_url in
-  http://* | https://*) ;;
-  //*) icon_url="https:$icon_url" ;;
-  /*) icon_url="$origin$icon_url" ;;
-  ?*) icon_url="$origin/$icon_url" ;;
-  esac
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        if tag == "link" and "apple-touch-icon" in (values.get("rel") or "").lower().split():
+            self.href = self.href or values.get("href")
 
-  { [[ -n $icon_url ]] && stage_icon "$icon_url"; } ||
-    stage_icon "$origin/apple-touch-icon.png" ||
-    stage_icon "$origin/favicon.ico"
+icons = Icons()
+try:
+    with open(argv[2], encoding="utf-8", errors="replace") as page:
+        icons.feed(page.read(100000))
+except OSError:
+    pass
+for href in (icons.href, "/apple-touch-icon.png", "/favicon.ico"):
+    if not href or not href.isprintable():
+        continue
+    try:
+        url = urljoin(argv[1], href)
+        parsed = urlsplit(url)
+        if parsed.scheme in ("http", "https") and parsed.hostname:
+            print(url)
+    except ValueError:
+        continue
+PY
+  )
+  return 1
 }
 
 if (( $# < 3 )); then
+  require_magick
   echo -e "\e[32mLet's create a new web app you can start with the app launcher.\n\e[0m"
   APP_NAME=$(gum input --prompt "Name> " --placeholder "My favorite web app")
   APP_URL=$(gum input --prompt "URL> " --placeholder "https://example.com")
@@ -98,6 +117,7 @@ fi
 
 [[ $APP_URL != *[[:cntrl:]]* && $ICON_REF != *[[:cntrl:]]* && $MIME_TYPES != *[[:cntrl:]]* ]] || exit 1
 if [[ -z $ICON_REF ]]; then
+  require_magick
   if ! fetch_site_icon "$APP_URL"; then
     echo "Error: Failed to download icon."
     exit 1

@@ -10,12 +10,30 @@ remove_managed_icon() {
   fi
 }
 
+require_magick() {
+  command -v magick >/dev/null || {
+    echo 'Install ImageMagick (magick) to create shortcuts with custom icons.' >&2
+    return 1
+  }
+}
+
+download_icon() {
+  [[ $1 =~ ^https?:// ]] || return 1
+  curl -fsSL --proto '=http,https' --proto-redir '=http,https' --max-time 10 -o "$stage/download" -- "$1" || return 1
+  convert_icon
+}
+
 stage_icon() {
+  require_magick
   if [[ $1 =~ ^https?:// ]]; then
-    curl -fsSL --max-time 10 -o "$stage/download" -- "$1" || return 1
+    download_icon "$1"
   else
-    cp -- "$1" "$stage/download" || return 1
+    cp -- "$1" "$stage/download"
+    convert_icon
   fi
+}
+
+convert_icon() {
   [[ -s $stage/download && $(file -b --mime-type "$stage/download") == image/* ]] || return 1
   magick "$stage/download[0]" -thumbnail '256x256>' "$stage/icon.png" || return 1
   ICON_VALUE="caelestia-menu-${stage##*.}"

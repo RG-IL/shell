@@ -68,7 +68,7 @@ For home-manager, you can also use Caelestia's Home Manager module (explained in
 
 ### Manual installation
 
-The optional web app and TUI shortcut installers use `desktop-file-utils` for validation and Python 3 for command argument parsing.
+The optional web app and TUI shortcut installers use `desktop-file-utils` for validation and Python 3 for command argument parsing. Install ImageMagick (`magick`) and `file` for custom icons, `curl` for downloads and `gum` for interactive prompts.
 
 Dependencies:
 

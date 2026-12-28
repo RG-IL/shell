@@ -8,6 +8,8 @@ set -euo pipefail
 
 BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+source "$BIN_DIR/menu-desktop-entry"
+
 safe_icon_name() {
   printf '%s\n' "$1" \
     | tr '[:upper:]' '[:lower:]' \
@@ -27,6 +29,7 @@ icon_name_from_ref() {
 }
 
 if (( $# != 3 )); then
+  require_magick
   echo -e "\e[32mLet's create a TUI shortcut you can start with the app launcher.\n\e[0m"
   APP_NAME=$(gum input --prompt "Name> " --placeholder "My TUI")
   APP_EXEC=$(gum input --prompt "Launch Command> " --placeholder "lazydocker or bash -c 'dust; read -n 1 -s'")
@@ -47,7 +50,6 @@ if [[ $APP_NAME == *[/]* || $APP_NAME == *$'\n'* ]]; then
   exit 1
 fi
 
-source "$BIN_DIR/menu-desktop-entry"
 desktop_target tui
 [[ $ICON_REF != *[[:cntrl:]]* ]] || exit 1
 APP_EXEC=$(desktop_command "$APP_EXEC")

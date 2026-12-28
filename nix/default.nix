@@ -11,6 +11,7 @@
   lm_sensors,
   swappy,
   cliphist,
+  imagemagick,
   wl-clipboard,
   libqalculate,
   bash,
@@ -47,6 +48,7 @@
       lm_sensors
       swappy
       cliphist
+      imagemagick
       wl-clipboard
       libqalculate
       bash

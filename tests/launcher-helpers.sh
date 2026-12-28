@@ -89,6 +89,37 @@ for kind in tui webapp; do
 done
 [[ ! -e "$HOME/.local/share/applications" ]]
 
+# A page redirect changes the base URL. Never interpret discovered paths as local files.
+(
+    cd "$tmp"
+    mkdir assets
+    cp sample.png assets/icon.png
+    cat > "$tmp/bin/curl" <<'FAKE'
+#!/bin/bash
+url=${!#}
+while [[ $1 != -o ]]; do shift; done
+case "$url" in
+    https://example.org/start)
+        printf '<link href="%s" rel="apple-touch-icon">' "$HREF" > "$2"
+        printf 'https://cdn.example.org/sub/index.html' ;;
+    https://cdn.example.org/sub/assets/icon.png)
+        cp "$HOME/sample.png" "$2"
+        touch "$HOME/remote-icon" ;;
+    *) exit 1 ;;
+esac
+FAKE
+    HREF=assets/icon.png "$bin/menu-webapp-install" Nested https://example.org/start ''
+    test -f "$HOME/remote-icon"
+    if HREF="file://$tmp/sample.png" "$bin/menu-webapp-install" Local https://example.org/start '' 2>/dev/null; then exit 1; fi
+    test ! -e "$apps/Local.desktop"
+    mkdir minimal
+    ln -s /usr/bin/dirname minimal/dirname
+    for kind in webapp tui; do
+        if PATH="$tmp/minimal" "$bin/menu-$kind-install" >error 2>&1; then exit 1; fi
+        grep -q ImageMagick error
+    done
+)
+
 # Exercise package selection and decimal timers without granting privileges.
 printf '#!/bin/bash\n[[ $1 == -Q ]] && echo "native 1.0"\n' > "$tmp/bin/pacman"
 printf '#!/bin/bash\necho "$*" > "$HOME/remove"\n' > "$tmp/bin/sudo"
