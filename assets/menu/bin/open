@@ -1,12 +1,24 @@
 #!/bin/bash
 set -euo pipefail
 
-# Open a menu route directly, e.g.: open style.scheme
+# Open a menu route directly, e.g.: open style.theme
 # Requires the shell running with its menu module (IpcHandler target "menu").
 
 if (( $# != 1 )); then
-  echo "Usage: open <route>   (e.g. open style.scheme)" >&2
+  echo "Usage: open <route>   (e.g. open style.theme)" >&2
   exit 1
 fi
 
-exec qs -c caelestia ipc call menu open "$1"
+result=$(qs -c caelestia ipc call menu open "$1")
+if [[ $result == pending:* ]]; then
+  request=${result#pending:}
+  result=pending
+  for ((i=0; i<55; i++)); do
+    sleep 0.1
+    result=$(qs -c caelestia ipc call menu openResult "$request")
+    [[ $result == pending ]] || break
+  done
+  if [[ $result == pending ]]; then result=timeout; fi
+fi
+printf '%s\n' "$result"
+[[ $result == ok ]]

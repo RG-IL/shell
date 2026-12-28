@@ -127,6 +127,10 @@ Singleton {
         };
     }
 
+    function canOpenRoute(path: string): bool {
+        return !root.bundledSource.ready || !root.userSource.ready || MenuModel.canOpenRoute(root.tree, path, root.options);
+    }
+
     function accessible(path: string): bool {
         return (!path || root.visibleIds.has(path.split("/").join("."))) && MenuModel.accessible(root.tree, path, root.conds, root.options);
     }

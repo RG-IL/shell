@@ -147,11 +147,20 @@ function accessible(tree, path, guards, options) {
     for (const part of path.split(/[./]/)) {
         id = id ? id + "." + part : part;
         const node = tree?.[id];
-        if (!node || node.enabled === false || !allowed(node.internal, options)
-                || (node.when && !guards[node.when]) || (node.disabled && guards[node.disabled]))
+        if (!tree || !part || !Object.prototype.hasOwnProperty.call(tree, id) || !node || node.enabled === false || !allowed(node.internal, options))
+            return false;
+        if (guards && ((node.when && !guards[node.when]) || (node.disabled && guards[node.disabled])))
             return false;
     }
     return true;
+}
+
+// Ignore stale shell conditions during preflight. The fresh pass checks them before opening.
+function canOpenRoute(tree, path, options) {
+    if (!accessible(tree, path, null, options))
+        return false;
+    const node = tree[path.replace(/\//g, ".")];
+    return !node.action && !node.internal;
 }
 
 // Start at visible leaves so an empty branch disappears all the way up.

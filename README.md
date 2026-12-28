@@ -206,6 +206,11 @@ shortcut `menu`, or via IPC (`qs -c caelestia ipc call menu toggle`, or `menu op
 straight to a route). Set `launcher.menu.defaultView` to make the menu the default launcher view;
 typing `>` still switches to launcher actions from there.
 
+Routed IPC opens can return `pending:<id>` while the shell checks availability.
+Query `qs -c caelestia ipc call menu openResult <id>` until the result leaves `pending`.
+The bundled `assets/menu/bin/open <route>` helper waits for the result and exits successfully
+only for `ok`. A newer open or toggle supersedes the previous request.
+
 The bundled menu tree lives in `assets/menu/menu.jsonc`. A file at `~/.config/caelestia/menu/menu.jsonc`
 is watched live and merged over it, so you can override fields, add entries, or hide default ones with
 `"enabled": false` without copying the whole file. Helper scripts live in `assets/menu/bin` (and

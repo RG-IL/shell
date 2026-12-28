@@ -11,6 +11,8 @@ Scope {
     id: root
 
     property var pendingMenu: null
+    property int menuRequest: 0
+    property string menuResult: "cancelled"
 
     readonly property bool netOpen: networkSpeedTest.opened
     readonly property bool diskOpen: diskSpeedTest.opened
@@ -109,12 +111,30 @@ Scope {
         target: wifiQrOverlay
     }
 
+    Timer {
+        id: menuTimeout
+        interval: 5000
+        onTriggered: {
+            root.pendingMenu = null;
+            root.menuResult = "timeout";
+        }
+    }
+
     Connections {
         function onConditionsReady(success: bool): void {
             const pending = root.pendingMenu;
+            if (!pending)
+                return;
+            menuTimeout.stop();
             root.pendingMenu = null;
-            if (pending && success && pending.screen && MenuService.accessible(pending.route) && pending.screen.navigation.openMenu(pending.route))
+            if (!success || !pending.screen) {
+                root.menuResult = "error";
+            } else if (!MenuService.canOpenRoute(pending.route) || !MenuService.accessible(pending.route) || !pending.screen.navigation.openMenu(pending.route)) {
+                root.menuResult = "disabled";
+            } else {
                 pending.screen.launcher = true;
+                root.menuResult = "ok";
+            }
         }
 
         function onOverlayRequested(name: string): void {
@@ -136,11 +156,18 @@ Scope {
             const screenState = ShellState.forActive();
             if (!screenState)
                 return "error";
+            if (!screenState.navigation.menuAvailable || (route && !MenuService.canOpenRoute(route)))
+                return "disabled";
+            menuTimeout.stop();
             root.pendingMenu = null;
-            if (route && screenState.navigation.menuAvailable) {
+            root.menuRequest++;
+            root.menuResult = "cancelled";
+            if (route) {
                 root.pendingMenu = { screen: screenState, route };
+                root.menuResult = "pending";
+                menuTimeout.start();
                 MenuService.evalConds(true);
-                return "ok";
+                return root.pendingMenu ? "pending:" + root.menuRequest : root.menuResult;
             }
             if (!screenState.navigation.openMenu(route))
                 return "disabled";
@@ -148,7 +175,14 @@ Scope {
             return "ok";
         }
 
+        function openResult(request: string): string {
+            return request === String(root.menuRequest) ? root.menuResult : "cancelled";
+        }
+
         function toggle(): string {
+            menuTimeout.stop();
+            root.menuRequest++;
+            root.menuResult = "cancelled";
             root.pendingMenu = null;
             if (!GlobalConfig.launcher.menu.enabled)
                 return "disabled";

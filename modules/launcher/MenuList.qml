@@ -40,6 +40,10 @@ StyledListView {
         }
 
         if (row.type === "internal") {
+            if (row.internal === "reminder-set") {
+                root.navigation.text = root.navigation.menuStart + "@remind ";
+                return;
+            }
             if (row.internal === "keybindings") {
                 MenuService.loadBindings();
                 root.navigation.openKeybindings();
@@ -49,11 +53,6 @@ StyledListView {
                 root.navigation.openAction(row.internal);
                 return;
             }
-        }
-
-        if (row.id === "trigger.reminder.set") {
-            root.navigation.text = root.navigation.menuStart + "@remind ";
-            return;
         }
 
         MenuService.enter(row);

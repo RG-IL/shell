@@ -176,4 +176,19 @@ chmod +x "$tmp/bin/hyprctl"
 grep -Fq $'Browser, work\texec\tfoo a,b' "$HOME/bindings"
 grep -Fq $'Lock screen\treference' "$HOME/bindings"
 if grep -q '0xabc' "$HOME/bindings"; then exit 1; fi
+# Wait for the specific request and propagate a rejected route as a failure.
+rm "$tmp/bin/qs"
+cat > "$tmp/bin/qs" <<'FAKE'
+#!/bin/bash
+case "$6:$7" in
+    open:setup) echo pending:12 ;;
+    openResult:12) echo "$FINAL" ;;
+    *) exit 1 ;;
+esac
+FAKE
+chmod +x "$tmp/bin/qs"
+[[ $(FINAL=ok "$bin/open" setup) == ok ]]
+if FINAL=disabled "$bin/open" setup >"$tmp/result"; then exit 1; fi
+grep -qx disabled "$tmp/result"
+
 echo 'Launcher helper tests passed'

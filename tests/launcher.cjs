@@ -117,3 +117,24 @@ test("shortcut categories retain cross-category search and dispatch arguments", 
     assert.equal(menu.bindingRows(bindings, "screenshot", "")[0].arg, "capture region");
     assert.equal(menu.bindingRows(bindings, "screenshot", "Workspaces").length, 0);
 });
+
+test("bundled reminder composer survives menu filtering", () => {
+    const tree = menu.parseJsonc(fs.readFileSync(__dirname + "/../assets/menu/menu.jsonc", "utf8"));
+    const id = "trigger.reminder.set";
+    assert.equal(tree[id].internal, "reminder-set");
+    assert.ok(menu.visibleIds(tree, {}, {}).has(id));
+    assert.ok(menu.accessible(tree, id, {}, {}));
+    tree[id].enabled = false;
+    assert.equal(menu.visibleIds(tree, {}, {}).has(id), false);
+});
+
+test("route preflight rejects invalid branches but leaves dynamic guards for refresh", () => {
+    const tree = {setup: {}, "setup.network": {when: "wifi"}, "setup.network.qr": {internal: "wifiqr"}};
+    for (const path of ["unknown", "setup..network", "setup.network.qr", "constructor"])
+        assert.equal(menu.canOpenRoute(tree, path, {}), false);
+    assert.ok(menu.canOpenRoute(tree, "setup/network", {}));
+    assert.equal(menu.accessible(tree, "setup/network", {}, {}), false);
+    assert.ok(menu.accessible(tree, "setup/network", {wifi: true}, {}));
+    tree.setup.enabled = false;
+    assert.equal(menu.canOpenRoute(tree, "setup/network", {}), false);
+});
