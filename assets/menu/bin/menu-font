@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Choose a desktop family without changing icon or fixed-width fonts."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from xml.sax.saxutils import escape
+
+config = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
+state = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state") / "caelestia"
+shell = (config / "caelestia/shell.json").resolve()
+alias = config / "fontconfig/conf.d/40-caelestia-font.conf"
+backup = state / "original-font.json"
+roles = ("headline", "title", "body", "label")
+
+
+def families():
+    # Require letters and digits so symbol-only faces can't replace the UI.
+    output = subprocess.check_output(
+        ["fc-list", ":charset=0041 0061 0030", "-f", "%{family[0]}\\n"], text=True)
+    return sorted({name for name in output.splitlines() if name and not
+                   re.search(r"Symbols|D050000L|Emoji|Icons", name, re.I)}, key=str.casefold)
+
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as tmp:
+        try:
+            tmp.write(text)
+            tmp.close()
+            os.replace(tmp.name, path)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+
+
+def read_fonts(data):
+    font = data.get("appearance", {}).get("font", {})
+    return {role: font.get(role, {}).get("family") for role in roles} | {"clock": font.get("clock")}
+
+
+def set_fonts(data, values):
+    appearance = data.setdefault("appearance", {})
+    font = appearance.setdefault("font", {})
+    for role in roles:
+        if values[role]:
+            font.setdefault(role, {})["family"] = values[role]
+        elif role in font:
+            font[role].pop("family", None)
+            if not font[role]:
+                del font[role]
+    if values["clock"]:
+        font["clock"] = values["clock"]
+    else:
+        font.pop("clock", None)
+    if not font:
+        del appearance["font"]
+    if not appearance:
+        del data["appearance"]
+
+
+def apply(family, settings):
+    import gi
+    gi.require_version("Pango", "1.0")
+    from gi.repository import Gio, Pango
+    original = shell.read_text() if shell.exists() else "{}"
+    data = json.loads(original)
+    gtk = settings.get_string("font-name")
+    previous = alias.read_text() if alias.exists() else None
+    if family:
+        if family not in families():
+            raise ValueError("This font is no longer installed.")
+        if not backup.exists():
+            if previous is not None:
+                raise ValueError(f"An existing font rule needs review at {alias}")
+            write(backup, json.dumps({"gtk": gtk, "shell": read_fonts(data)}))
+        desc = Pango.FontDescription.from_string(gtk)
+        desc.set_family(family)
+        gtk_name = desc.to_string()
+        set_fonts(data, dict.fromkeys((*roles, "clock"), family))
+        rule = ('<fontconfig><alias binding="strong"><family>sans-serif</family>'
+                f'<prefer><family>{escape(family)}</family></prefer></alias></fontconfig>\n')
+    else:
+        saved = json.loads(backup.read_text())
+        set_fonts(data, saved["shell"])
+        gtk_name, rule = saved["gtk"], None
+
+    if not settings.is_writable("font-name") or (shell.read_text() if shell.exists() else "{}") != original:
+        raise ValueError("Settings changed or are locked. Reopen the picker and try again.")
+    try:
+        if rule:
+            write(alias, rule)
+        else:
+            alias.unlink(missing_ok=True)
+        if not settings.set_string("font-name", gtk_name):
+            raise ValueError("GTK refused the font change.")
+        Gio.Settings.sync()
+        text = json.dumps(data, ensure_ascii=False, indent=4)
+        # Keep Qt's multi-line empty arrays when updating a Qt-written config.
+        if re.search(r": \[\n +\]", original):
+            text = re.sub(r'^( +)(.*: )\[\](?=,?$)', r'\1\2[\n\1]', text, flags=re.M)
+        write(shell, text + "\n")
+    except Exception:
+        if previous is None:
+            alias.unlink(missing_ok=True)
+        else:
+            write(alias, previous)
+        settings.set_string("font-name", gtk)
+        Gio.Settings.sync()
+        raise
+    if not family:
+        backup.unlink()
+
+
+def main(args):
+    if args == ["list"]:
+        current = read_fonts(json.loads(shell.read_text()))["body"] if shell.exists() else None
+        print(json.dumps({"current": current, "restore": backup.is_file(), "families": families()}))
+        return
+    if args != ["restore"] and not (len(args) == 2 and args[0] == "set" and args[1]):
+        raise ValueError("Expected list, set FAMILY or restore")
+    from gi.repository import Gio
+    apply(args[1] if args[0] == "set" else None, Gio.Settings.new("org.gnome.desktop.interface"))
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        subprocess.run(["notify-send", "System font", str(error)])
+        sys.exit(1)

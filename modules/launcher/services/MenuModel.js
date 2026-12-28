@@ -89,6 +89,25 @@ function shellQuote(value) {
     return `'${String(value ?? "").replace(/'/g, "'\\''")}'`;
 }
 
+function fontRows(data, query) {
+    if (!data)
+        return [{ label: "Loading fonts…", disabled: true }];
+    const rows = [];
+    for (const family of data.families) {
+        if (!family.toLowerCase().includes(query))
+            continue;
+        const checked = family === data.current;
+        const row = { type: "font", label: family, family, checked, icon: "font_download" };
+        if (checked)
+            rows.unshift(row);
+        else
+            rows.push(row);
+    }
+    if (data.restore && "restore original fonts defaults".includes(query))
+        rows.push({ type: "restoreFont", label: "Restore original fonts", icon: "restore" });
+    return rows;
+}
+
 function appRows(entries) {
     return entries.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map(entry => ({
         type: "app",

@@ -149,3 +149,17 @@ test("capture actions use CLI 2 and stopping cannot start a recording", () => {
         assert.equal(action("screenrecord." + id + "-sound"), "caelestia record start " + target + " -s");
     }
 });
+
+test("system font rows are searchable, prioritize the current family and expose restore only after a change", () => {
+    const tree = menu.parseJsonc(fs.readFileSync(__dirname + "/../assets/menu/menu.jsonc", "utf8"));
+    assert.equal(tree["style.font"].provider, "fonts");
+    assert.ok(menu.canOpenRoute(tree, "style/font", {}));
+    const data = {families: ["Adwaita Sans", "Rubik"], current: "Rubik", restore: false};
+    assert.equal(menu.fontRows(null, "")[0].disabled, true);
+    assert.equal(menu.fontRows(data, "")[0].checked, true);
+    assert.equal(menu.fontRows(data, "sans")[0].family, "Adwaita Sans");
+    assert.equal(menu.fontRows(data, "restore").length, 0);
+    data.restore = true;
+    assert.equal(menu.fontRows(data, "restore")[0].type, "restoreFont");
+    assert.equal(menu.fontRows(data, "missing").length, 0);
+});

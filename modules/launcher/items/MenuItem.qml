@@ -83,7 +83,7 @@ Item {
         Column {
             anchors.left: leadingIcon.right
             anchors.leftMargin: Tokens.spacing.medium
-            anchors.right: trailing.visible ? trailing.left : parent.right
+            anchors.right: preview.active ? preview.left : trailing.visible ? trailing.left : parent.right
             anchors.rightMargin: trailing.visible ? Tokens.spacing.medium : 0
             anchors.verticalCenter: parent.verticalCenter
             spacing: Tokens.spacing.small
@@ -108,6 +108,24 @@ Item {
                 color: Colours.palette.outline
 
                 width: parent.width
+                elide: Text.ElideRight
+            }
+        }
+
+        Loader {
+            id: preview
+
+            active: root.modelData?.type === "font"
+            anchors.right: trailing.visible ? trailing.left : parent.right
+            anchors.rightMargin: Tokens.spacing.medium
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width * 0.4
+
+            sourceComponent: StyledText {
+                text: "Aa  12:34  אב"
+                font.family: root.modelData.family
+                font.pixelSize: Tokens.font.title.large.pixelSize
+                horizontalAlignment: Text.AlignRight
                 elide: Text.ElideRight
             }
         }

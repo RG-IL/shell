@@ -264,6 +264,17 @@ Copied images preview locally. For remote images, approve the network request in
 Opening an image creates a private runtime file that expires after an hour with a systemd user session.
 Without a user session timer, subsequent image operations sweep expired files.
 
+### System font
+
+Open **Style → System Font** and type a family name. Each row previews the font.
+Press Enter or click to apply it to shell text, the clock, GTK and the Fontconfig
+sans-serif default. Some apps read their fonts only at startup. Fixed-width,
+workspace and icon fonts are preserved. Search for **Restore original fonts**
+to return to the settings saved before the first change.
+
+Requires Fontconfig, Python with PyGObject and Pango, and the GNOME desktop
+interface settings schema.
+
 ### Launcher regression tests
 
 Run `node --test tests/launcher.cjs` for search, clipboard selection and picker layout.

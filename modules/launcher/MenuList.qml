@@ -19,6 +19,13 @@ StyledListView {
 
     readonly property LauncherNavigation navigation: screenState.navigation
 
+    readonly property bool choosingFont: screenState.launcher && MenuService.tree?.[navigation.route]?.provider === "fonts"
+
+    onChoosingFontChanged: {
+        if (choosingFont)
+            MenuService.loadFonts();
+    }
+
     function enterRow(row: var): void {
         if (!row || row.disabled)
             return;

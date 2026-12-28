@@ -191,4 +191,42 @@ chmod +x "$tmp/bin/qs"
 if FINAL=disabled "$bin/open" setup >"$tmp/result"; then exit 1; fi
 grep -qx disabled "$tmp/result"
 
+
+# Use a private settings backend even when running under a real desktop session.
+GSETTINGS_BACKEND=memory XDG_STATE_HOME="$HOME/state" python3 - "$bin/menu-font" <<'PY'
+from gi.repository import Gio
+import json
+import runpy
+import sys
+from unittest.mock import patch
+
+helper = runpy.run_path(sys.argv[1])
+settings = Gio.Settings.new("org.gnome.desktop.interface")
+settings.set_string("font-name", "Original 11")
+shell = helper["shell"]
+shell.parent.mkdir(parents=True, exist_ok=True)
+original = {"body": {"family": "Original", "large": {"size": 20}}, "mono": {"family": "Fixed"}, "clock": "Clock"}
+shell.write_text(json.dumps({"appearance": {"font": original}}))
+apply = helper["apply"]
+with patch.dict(apply.__globals__, families=lambda: ["New Sans", "A & B"]):
+    apply("New Sans", settings)
+    assert settings.get_string("font-name") == "New Sans 11"
+    apply("A & B", settings)
+    assert "A &amp; B" in helper["alias"].read_text()
+    data = json.loads(shell.read_text())
+    assert data["appearance"]["font"]["body"] == {"family": "A & B", "large": {"size": 20}}
+    assert data["appearance"]["font"]["mono"] == original["mono"]
+    data["launcher"] = {"maxShown": 8}
+    shell.write_text(json.dumps(data))
+    apply(None, settings)
+    assert settings.get_string("font-name") == "Original 11"
+    assert json.loads(shell.read_text()) == {"appearance": {"font": original}, "launcher": {"maxShown": 8}}
+    assert not helper["alias"].exists() and not helper["backup"].exists()
+    try:
+        apply("Unavailable", settings)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("accepted a missing font")
+PY
 echo 'Launcher helper tests passed'

@@ -42,6 +42,8 @@ Singleton {
     property var conds: ({})
     property int condRevision: 0
     property var bindings: []
+    property var fontData: null
+    readonly property string fontHelper: root.bundledBinDir + "/menu-font"
     readonly property var visibleIds: MenuModel.visibleIds(tree, conds, options)
 
     property bool _condsQueued: false
@@ -190,6 +192,8 @@ Singleton {
 
         if (node.provider) {
             switch (node.provider) {
+            case "fonts":
+                return MenuModel.fontRows(root.fontData, q);
             case "apps":
                 {
                     return MenuModel.appRows(Apps.search(q));
@@ -483,6 +487,10 @@ Singleton {
                 root.scheduleCondRefresh();
             }
             break;
+        case "font":
+        case "restoreFont":
+            Quickshell.execDetached(row.type === "font" ? [root.fontHelper, "set", row.family] : [root.fontHelper, "restore"]);
+            break;
         case "app":
             Apps.launch(row.entry);
             break;
@@ -575,6 +583,10 @@ Singleton {
         }
         const pathExport = `export PATH=${MenuModel.shellQuote(`${root.userBinDir}:${root.bundledBinDir}`)}:"$PATH"`;
         Quickshell.execDetached(["bash", "-c", `${pathExport}; exec menu-keybindings --dispatch "$1" "$2"`, "menu-dispatch", d, arg]);
+    }
+
+    function loadFonts(): void {
+        fontProc.running = true;
     }
 
     function loadBindings(): void {
@@ -671,6 +683,22 @@ Singleton {
             root._lastCondRun = Date.now();
             condProc.collected = "";
             root.conditionsReady(true);
+        }
+    }
+
+    Process {
+        id: fontProc
+
+        command: [root.fontHelper, "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.fontData = JSON.parse(text);
+                } catch (error) {
+                    root.fontData = {families: []};
+                    Toaster.toast(Tr.tr("Could not load installed fonts"), String(error), "error");
+                }
+            }
         }
     }
 
