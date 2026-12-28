@@ -1,4 +1,5 @@
 import QtQuick
+import Caelestia.Scheme
 import Caelestia.Config
 import qs.components
 import qs.services
@@ -28,7 +29,7 @@ Item {
         anchors.margins: Tokens.spacing.extraSmall / 2
 
         radius: Tokens.rounding.medium
-        color: Colours.palette.m3onSurface
+        color: Colours.palette.onSurface
         opacity: root.current ? 0.12 : 0
 
         Behavior on opacity {
@@ -54,7 +55,7 @@ Item {
         verticalAlignment: Text.AlignVCenter
 
         text: root.modelData.c
-        color: Colours.palette.m3onSurface
+        color: Colours.palette.onSurface
         renderType: Text.QtRendering
         elide: root.wide ? Text.ElideRight : Text.ElideNone
         fontSizeMode: root.wide ? Text.Fit : Text.FixedSize

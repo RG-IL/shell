@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Caelestia.Scheme
 import Quickshell
 import Caelestia.Config
 import qs.components
@@ -14,7 +15,7 @@ StyledRect {
     required property var message
     property bool expanded: false
     radius: Tokens.rounding.medium
-    color: Colours.palette.m3surfaceContainerHigh
+    color: Colours.palette.surfaceContainerHigh
     implicitHeight: content.implicitHeight + Tokens.padding.medium + Tokens.padding.small
 
     Column {
@@ -33,9 +34,9 @@ StyledRect {
             textFormat: TextEdit.MarkdownText
             text: Presentation.markdown(root.message.body.slice(root.expanded ? 0 : root.message.recap || 0))
             font: Tokens.font.body.small
-            color: Colours.palette.m3onSurface
-            selectionColor: Colours.palette.m3primaryContainer
-            selectedTextColor: Colours.palette.m3onPrimaryContainer
+            color: Colours.palette.onSurface
+            selectionColor: Colours.palette.primaryContainer
+            selectedTextColor: Colours.palette.onPrimaryContainer
             onLinkActivated: link => {
                 if (/^https?:\/\//i.test(link))
                     Qt.openUrlExternally(link);

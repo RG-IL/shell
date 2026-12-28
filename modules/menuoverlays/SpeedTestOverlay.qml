@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Caelestia.Scheme
 import QtQuick.Layouts
 import QtQuick.Shapes
 import Quickshell
@@ -49,7 +50,7 @@ Item {
     readonly property color onScrim: "white"
     readonly property color onScrimDim: Qt.rgba(1, 1, 1, 0.55)
     readonly property color onScrimUrgent: "#ff6b6b"
-    readonly property color accent: Colours.palette.m3primary
+    readonly property color accent: Colours.palette.primary
     readonly property string fontFamily: "JetBrainsMono Nerd Font"
 
     signal closeRequested

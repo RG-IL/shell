@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import Caelestia.Config
 import qs.services
 import qs.modules.launcher.services
@@ -149,7 +148,7 @@ Scope {
         target: MenuService
     }
 
-    IpcHandler {
+    InternalIpc.Handler {
         function open(route: string): string {
             if (!GlobalConfig.launcher.menu.enabled)
                 return "disabled";

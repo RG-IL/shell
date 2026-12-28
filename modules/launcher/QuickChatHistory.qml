@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Caelestia.Scheme
 import Caelestia.Config
 import qs.components
 import qs.components.controls
@@ -75,7 +76,7 @@ Item {
             width: list.width
             height: details.implicitHeight + Tokens.padding.medium * 2
             radius: Tokens.rounding.medium
-            color: row.confirming ? Colours.palette.m3errorContainer : hover.hovered || ListView.isCurrentItem ? Colours.palette.m3surfaceContainerHigh : Colours.palette.m3surfaceContainer
+            color: row.confirming ? Colours.palette.errorContainer : hover.hovered || ListView.isCurrentItem ? Colours.palette.surfaceContainerHigh : Colours.palette.surfaceContainer
 
             HoverHandler {
                 id: hover
@@ -90,21 +91,21 @@ Item {
                     width: parent.width
                     elide: Text.ElideRight
                     text: row.modelData.title
-                    color: row.confirming ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSurface
+                    color: row.confirming ? Colours.palette.onErrorContainer : Colours.palette.onSurface
                     font: Tokens.font.body.medium
                 }
                 StyledText {
                     width: parent.width
                     elide: Text.ElideRight
                     text: row.confirming ? "Permanently delete from OpenCode?" : row.modelData.date
-                    color: row.confirming ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSurfaceVariant
+                    color: row.confirming ? Colours.palette.onErrorContainer : Colours.palette.onSurfaceVariant
                 }
                 StyledText {
                     visible: !!row.modelData.snippet && !row.confirming
                     width: parent.width
                     text: row.modelData.snippet || ""
                     elide: Text.ElideRight
-                    color: Colours.palette.m3primary
+                    color: Colours.palette.primary
                 }
             }
             MouseArea {
@@ -137,8 +138,8 @@ Item {
                 TextButton {
                     visible: row.confirming
                     text: "Delete"
-                    inactiveColour: Colours.palette.m3error
-                    inactiveOnColour: Colours.palette.m3onError
+                    inactiveColour: Colours.palette.error
+                    inactiveOnColour: Colours.palette.onError
                     onClicked: root.removeChat(row.modelData.id)
                 }
                 TextButton {
@@ -165,7 +166,7 @@ Item {
         width: parent.width
         wrapMode: Text.Wrap
         text: QuickChatSession.error || (root.busy ? "Working…" : "")
-        color: QuickChatSession.error ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+        color: QuickChatSession.error ? Colours.palette.error : Colours.palette.onSurfaceVariant
     }
 
     SearchBar {

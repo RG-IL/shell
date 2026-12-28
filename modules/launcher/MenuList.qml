@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Caelestia.Scheme
 import Quickshell
 import Caelestia.Config
 import Caelestia.State
@@ -49,7 +50,7 @@ StyledListView {
                 root.navigation.openKeybindings();
                 return;
             }
-            if (["ai", "variant", "clipboard", "emoji", "kaomoji", "symbol"].includes(row.internal)) {
+            if (["ai", "clipboard", "emoji", "kaomoji", "symbol"].includes(row.internal)) {
                 root.navigation.openAction(row.internal);
                 return;
             }
@@ -108,7 +109,7 @@ StyledListView {
     highlightFollowsCurrentItem: false
     highlight: StyledRect {
         radius: Tokens.rounding.large
-        color: Colours.palette.m3onSurface
+        color: Colours.palette.onSurface
         opacity: 0.08
 
         y: root.currentItem?.y ?? 0

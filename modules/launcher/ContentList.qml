@@ -3,9 +3,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
-import qs.services
 import qs.utils
 import qs.modules.launcher.services
 
@@ -224,7 +224,7 @@ Item {
 
         readonly property string emptyIcon: root.state === "wallpapers" ? "wallpaper_slideshow" : root.state === "menu" && MenuService.error !== "" ? "error" : root.state === "menu" ? "menu_open" : root.state === "clipboard" && Clipboard.history.length === 0 ? "content_paste_off" : "manage_search"
         readonly property string emptyTitle: root.state === "wallpapers" ? Tr.tr("No wallpapers found") : root.state === "menu" && MenuService.error !== "" ? Tr.tr("Menu definition error") : root.state === "menu" ? Tr.tr("No matching entries") : Tr.tr("No results")
-        readonly property string emptySubtitle: root.state === "menu" && MenuService.error !== "" ? MenuService.error : root.state === "wallpapers" && Wallpapers.list.length === 0 ? Tr.tr("Try putting some wallpapers in %1").arg(Paths.shortenHome(Paths.wallsdir)) : root.state === "clipboard" && Clipboard.history.length === 0 ? Tr.tr("Copy something and it will show up here") : Tr.tr("Try searching for something else")
+        readonly property string emptySubtitle: root.state === "menu" && MenuService.error !== "" ? MenuService.error : root.state === "wallpapers" && Wallpapers.model.entries.length === 0 ? Tr.tr("Try putting some wallpapers in %1").arg(Paths.shortenHome(LibConfig.wallpapersDir)) : root.state === "clipboard" && Clipboard.history.length === 0 ? Tr.tr("Copy something and it will show up here") : Tr.tr("Try searching for something else")
 
         opacity: root.state !== "clipboard" && root.state !== "picker" && root.currentList?.count === 0 ? 1 : 0
         scale: root.state !== "clipboard" && root.state !== "picker" && root.currentList?.count === 0 ? 1 : 0.5
@@ -237,7 +237,7 @@ Item {
 
         MaterialIcon {
             text: empty.emptyIcon
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
             fontStyle: Tokens.font.icon.extraLarge
 
             anchors.verticalCenter: parent.verticalCenter
@@ -248,13 +248,13 @@ Item {
 
             StyledText {
                 text: empty.emptyTitle
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
                 font: Tokens.font.body.builders.large.weight(Font.Medium).build()
             }
 
             StyledText {
                 text: empty.emptySubtitle
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
                 font: Tokens.font.body.medium
             }
         }

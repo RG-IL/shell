@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Caelestia.Scheme
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -228,7 +229,7 @@ Item {
                 anchors.centerIn: parent
                 text: source.loading ? Tr.tr("Loading...") : ""
                 horizontalAlignment: Text.AlignHCenter
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
                 font: Tokens.font.body.medium
                 opacity: text !== "" ? 1 : 0
                 visible: opacity > 0

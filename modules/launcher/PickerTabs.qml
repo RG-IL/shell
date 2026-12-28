@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Caelestia.Scheme
 import Caelestia.Config
 import qs.components
 import qs.services
@@ -44,7 +45,7 @@ Item {
                     text: tab.modelData.icon
                     fill: tab.active ? 1 : 0
                     fontStyle: Tokens.font.icon.large
-                    color: tab.active ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                    color: tab.active ? Colours.palette.primary : Colours.palette.onSurfaceVariant
                 }
             }
         }
@@ -57,7 +58,7 @@ Item {
         implicitWidth: Math.min(root.tabWidth * 0.5, 32)
         implicitHeight: 3
         radius: Tokens.rounding.full
-        color: Colours.palette.m3primary
+        color: Colours.palette.primary
         x: root.currentIndex * root.tabWidth + (root.tabWidth - implicitWidth) / 2
 
         Behavior on x {

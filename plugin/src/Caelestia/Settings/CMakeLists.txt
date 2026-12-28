@@ -15,3 +15,6 @@ qml_module(caelestia-settings
     LIBRARIES
         caelestia-util
 )
+
+# Public settings headers include caelestia/utils/filewatcher.hpp.
+target_link_libraries(caelestia-settings PUBLIC caelestia::caelestia)

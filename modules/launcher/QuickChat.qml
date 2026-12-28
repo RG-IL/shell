@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Caelestia.Scheme
 import Quickshell
 import qs.modules.launcher.services
 import Caelestia.Config
@@ -203,7 +204,7 @@ Item {
                 width: row.question ? Math.min(row.width * 0.86, body.implicitWidth + Tokens.padding.medium * 2) : row.width
                 height: content.implicitHeight + Tokens.padding.medium * 2
                 radius: Tokens.rounding.medium
-                color: row.question ? Colours.palette.m3secondaryContainer : hover.hovered || (!row.chat && row.ListView.isCurrentItem) ? Colours.palette.m3surfaceContainerHigh : Colours.palette.m3surfaceContainer
+                color: row.question ? Colours.palette.secondaryContainer : hover.hovered || (!row.chat && row.ListView.isCurrentItem) ? Colours.palette.surfaceContainerHigh : Colours.palette.surfaceContainer
 
                 HoverHandler {
                     id: hover
@@ -241,7 +242,7 @@ Item {
                                 const n = row.modelData.calls;
                                 return n ? n + (n === 1 ? " tool call" : " tool calls") : "Intermediate steps";
                             }
-                            color: Colours.palette.m3onSurfaceVariant
+                            color: Colours.palette.onSurfaceVariant
                             font: Tokens.font.label.medium
                         }
                         MaterialIcon {
@@ -265,7 +266,7 @@ Item {
                         width: parent.width
                         wrapMode: Text.Wrap
                         text: row.chat ? row.modelData.body || "" : root.nameOf(String(row.modelData))
-                        color: row.question ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                        color: row.question ? Colours.palette.onSecondaryContainer : Colours.palette.onSurface
                         font: Tokens.font.body.small
                     }
                 }
@@ -290,7 +291,7 @@ Item {
         maximumLineCount: 3
         elide: Text.ElideRight
         text: root.error || (root.busy && !root.compact ? "Working…" : root.page !== "chat" ? "Choose a free OpenCode model" : "")
-        color: root.error ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+        color: root.error ? Colours.palette.error : Colours.palette.onSurfaceVariant
     }
 
     IconButton {

@@ -1,4 +1,5 @@
 import QtQuick
+import Caelestia.Scheme
 import Caelestia.Config
 import qs.components
 import qs.services
@@ -16,7 +17,7 @@ StyledRect {
     implicitHeight: buttonText.implicitHeight + Tokens.padding.small * 2
 
     radius: Tokens.rounding.full
-    color: danger ? Colours.palette.m3errorContainer : Colours.palette.m3surfaceContainerHigh
+    color: danger ? Colours.palette.errorContainer : Colours.palette.surfaceContainerHigh
 
     StateLayer {
         radius: root.radius
@@ -29,7 +30,7 @@ StyledRect {
         anchors.centerIn: parent
 
         text: `${root.keys} ${root.label}`
-        color: root.danger ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSurfaceVariant
+        color: root.danger ? Colours.palette.onErrorContainer : Colours.palette.onSurfaceVariant
         font: Tokens.font.label.small
     }
 }

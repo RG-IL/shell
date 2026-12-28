@@ -3,9 +3,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Caelestia
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
-import qs.services
 import qs.modules.launcher.services
 
 Item {
@@ -138,15 +138,13 @@ Item {
                 if (list.showMenu) {
                     list.currentList.enterRow(currentItem.modelData);
                 } else if (list.showWallpapers) {
-                    if (Colours.scheme === "dynamic" && currentItem.modelData.path !== Wallpapers.actualCurrent)
-                        Wallpapers.previewColourLock = true;
                     Wallpapers.setWallpaper(currentItem.modelData.path);
                     root.screenState.launcher = false;
                 } else if (list.showClipboard) {
                     Clipboard.copyToClipboard(currentItem.modelData);
                     root.screenState.launcher = false;
                 } else if (text.startsWith(GlobalConfig.launcher.actionPrefix)) {
-                    if (text.startsWith(`${GlobalConfig.launcher.actionPrefix}calc `))
+                    if (typeof currentItem.onClicked === "function")
                         currentItem.onClicked();
                     else
                         currentItem.modelData.onClicked(list.currentList);

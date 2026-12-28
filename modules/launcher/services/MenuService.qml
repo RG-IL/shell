@@ -6,6 +6,7 @@ import Quickshell.Io
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import Caelestia.Services
 import Caelestia.State
 import qs.services
@@ -195,7 +196,6 @@ Singleton {
                 }
             case "schemes":
                 {
-                    Schemes.reload();
                     const schemes = Schemes.query(`${GlobalConfig.launcher.actionPrefix}scheme ${q}`).slice().sort((a, b) => String(a.name + a.flavour).localeCompare(String(b.name + b.flavour)));
                     return schemes.map(s => ({
                                 type: "scheme",
@@ -207,7 +207,7 @@ Singleton {
                 }
             case "wallpapers":
                 {
-                    return Wallpapers.list.filter(w => q === "" || w.name.toLowerCase().includes(q)).map(w => ({
+                    return Wallpapers.model.entries.filter(w => q === "" || w.name.toLowerCase().includes(q)).map(w => ({
                                 type: "wallpaper",
                                 label: w.name,
                                 path: w.path
@@ -487,7 +487,7 @@ Singleton {
             Apps.launch(row.entry);
             break;
         case "scheme":
-            Quickshell.execDetached(["caelestia", "scheme", "set", "-n", row.schemeName, "-f", row.flavour]);
+            Colours.setScheme(row.schemeName, row.flavour);
             break;
         case "wallpaper":
             Wallpapers.setWallpaper(row.path);
@@ -535,13 +535,13 @@ Singleton {
             root.condRevision += 1;
             break;
         case "mode-light":
-            Colours.setMode("light");
+            Colours.setMode(ColoursImpl.Light);
             break;
         case "mode-dark":
-            Colours.setMode("dark");
+            Colours.setMode(ColoursImpl.Dark);
             break;
         case "wallpaper-random":
-            Quickshell.execDetached(["caelestia", "wallpaper", "-r"]);
+            Wallpapers.setRandom();
             break;
         case "lock":
             Quickshell.execDetached(["loginctl", "lock-session"]);

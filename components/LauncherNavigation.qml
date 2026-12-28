@@ -98,7 +98,7 @@ QtObject {
     function escapeAction(): bool {
         if (root.action === "" || root.text !== `${root.actionPrefix}${root.action} `)
             return false;
-        if (!root.pickerActions.includes(root.action) && !["clipboard", "wallpaper", "scheme", "variant"].includes(root.action))
+        if (!root.pickerActions.includes(root.action) && !["clipboard", "wallpaper", "scheme"].includes(root.action))
             return false;
         root.text = root.menuAvailable ? root.menuStart : "";
         return true;
