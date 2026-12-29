@@ -163,3 +163,25 @@ test("system font rows are searchable, prioritize the current family and expose 
     assert.equal(menu.fontRows(data, "restore")[0].type, "restoreFont");
     assert.equal(menu.fontRows(data, "missing").length, 0);
 });
+
+test("a rejected open cancels an earlier request waiting on guards", () => {
+    // Run the actual IPC functions with guard completion deliberately held back.
+    const source = fs.readFileSync(__dirname + "/../modules/menuoverlays/MenuOverlays.qml", "utf8");
+    const root = {menuRequest: 0};
+    const menuTimeout = {start() { this.running = true; }, stop() { this.running = false; }};
+    const scope = {
+        root, menuTimeout,
+        GlobalConfig: {launcher: {enabled: true, menu: {enabled: true}}},
+        ShellState: {forActive: () => ({navigation: {menuAvailable: true}})},
+        MenuService: {canOpenRoute: route => route === "setup", evalConds() {}}
+    };
+    for (const name of ["cancelMenuRequest", "open", "openResult"]) {
+        const fn = source.match(new RegExp("^([ ]*)function " + name + "\\([^)]*\\)[^{]*\\{[\\s\\S]*?^\\1\\}", "m"))[0];
+        root[name] = vm.runInNewContext("(" + fn.replace(/: (string|void)\b/g, "") + ")", scope);
+    }
+    assert.equal(root.open("setup"), "pending:1");
+    assert.equal(root.open("unknown"), "disabled");
+    assert.equal(root.openResult("1"), "cancelled");
+    assert.equal(root.pendingMenu, null);
+    assert.equal(menuTimeout.running, false);
+});

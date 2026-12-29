@@ -21,6 +21,13 @@ Scope {
     readonly property int diskRank: diskOpen ? (qrOpen ? 1 : 0) : -1
     readonly property int qrRank: qrOpen ? 0 : -1
 
+    function cancelMenuRequest(): void {
+        menuTimeout.stop();
+        root.pendingMenu = null;
+        root.menuRequest++;
+        root.menuResult = "cancelled";
+    }
+
     function closeAll(): void {
         networkSpeedTest.close();
         diskSpeedTest.close();
@@ -150,6 +157,7 @@ Scope {
 
     InternalIpc.Handler {
         function open(route: string): string {
+            root.cancelMenuRequest();
             if (!GlobalConfig.launcher.menu.enabled)
                 return "disabled";
             const screenState = ShellState.forActive();
@@ -157,10 +165,6 @@ Scope {
                 return "error";
             if (!screenState.navigation.menuAvailable || (route && !MenuService.canOpenRoute(route)))
                 return "disabled";
-            menuTimeout.stop();
-            root.pendingMenu = null;
-            root.menuRequest++;
-            root.menuResult = "cancelled";
             if (route) {
                 root.pendingMenu = { screen: screenState, route };
                 root.menuResult = "pending";
@@ -179,10 +183,7 @@ Scope {
         }
 
         function toggle(): string {
-            menuTimeout.stop();
-            root.menuRequest++;
-            root.menuResult = "cancelled";
-            root.pendingMenu = null;
+            root.cancelMenuRequest();
             if (!GlobalConfig.launcher.menu.enabled)
                 return "disabled";
             const screenState = ShellState.forActive();
