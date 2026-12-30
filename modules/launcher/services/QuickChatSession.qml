@@ -19,7 +19,9 @@ Singleton {
     property string request: ""
     property string error: ""
     property string modelError: ""
-    property bool loadingModels: false
+    property string operation: ""
+    readonly property bool loadingModels: operation === "models"
+    readonly property bool answering: busy && operation === "ask"
     readonly property bool busy: worker.running
 
     function open(): void {
@@ -42,7 +44,7 @@ Singleton {
     function run(action: string, extra: var): void {
         if (busy)
             return;
-        loadingModels = action === "models";
+        operation = action;
         modelError = "";
         if (!loadingModels)
             error = "";

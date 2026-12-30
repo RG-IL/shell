@@ -29,6 +29,7 @@ Item {
     readonly property string page: QuickChatSession.page
     readonly property string error: QuickChatSession.error || QuickChatSession.modelError
     readonly property bool busy: QuickChatSession.busy
+    readonly property bool loading: busy && !QuickChatSession.answering
 
     readonly property bool compact: page === "chat" && !rows.length
     readonly property real toolbarWidth: modelButton.width + historyButton.width + newButton.width + toolbar.spacing * 3
@@ -129,11 +130,12 @@ Item {
         }
         IconTextButton {
             id: newButton
-            icon: root.busy ? "stop_circle" : "edit_square"
-            text: root.busy ? "Stop" : "New chat"
+            disabled: root.loading
+            icon: root.loading ? "hourglass_top" : QuickChatSession.answering ? "stop_circle" : "edit_square"
+            text: root.loading ? "Loading…" : QuickChatSession.answering ? "Stop" : "New chat"
             type: IconTextButton.Tonal
             onClicked: {
-                if (root.busy) {
+                if (QuickChatSession.answering) {
                     QuickChatSession.stop();
                     return;
                 }
@@ -290,7 +292,7 @@ Item {
         wrapMode: Text.Wrap
         maximumLineCount: 3
         elide: Text.ElideRight
-        text: root.error || (root.busy && !root.compact ? "Working…" : root.page !== "chat" ? "Choose a free OpenCode model" : "")
+        text: root.error || (QuickChatSession.answering && !root.compact ? "Working…" : !root.busy && root.page !== "chat" ? "Choose a free OpenCode model" : "")
         color: root.error ? Colours.palette.error : Colours.palette.onSurfaceVariant
     }
 
