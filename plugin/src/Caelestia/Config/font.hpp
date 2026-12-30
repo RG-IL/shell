@@ -59,6 +59,7 @@ public:
 
     virtual void bind(settings::ObjectNode* cfg);
     void setScale(qreal scale);
+    void setFamilyOverride(const QString& family);
 
     [[nodiscard]] QFont large() const;
     [[nodiscard]] QFont medium() const;
@@ -73,6 +74,7 @@ protected:
     static QFont buildFont(const settings::ObjectNode* cfg, const QString& fallbackFamily, qreal scale);
 
     settings::ObjectNode* m_cfg = nullptr;
+    QString m_familyOverride;
     qreal m_scale = 1;
     QFont m_large;
     QFont m_medium;
@@ -161,6 +163,7 @@ private:
     FontStyle* m_label;
     FontStyle* m_mono;
     IconFontStyle* m_icon;
+    QString m_desktopFamily;
     QFont m_clock;
 };
 

@@ -1,6 +1,10 @@
 #include "font.hpp"
 
+#include <qjsonobject.h>
+#include <qstandardpaths.h>
+
 #include "appearanceconfig.hpp"
+#include "settings/settingsfile.hpp"
 
 namespace caelestia::shell::config {
 
@@ -77,9 +81,16 @@ void FontStyleBase::bind(settings::ObjectNode* cfg) {
     rebuild();
 }
 
+void FontStyleBase::setFamilyOverride(const QString& family) {
+    if (m_familyOverride == family)
+        return;
+    m_familyOverride = family;
+    rebuild();
+}
+
 void FontStyleBase::rebuild() {
     if (m_cfg) {
-        const auto family = m_cfg->value(u"family"_s).toString();
+        const auto family = m_familyOverride.isEmpty() ? m_cfg->value(u"family"_s).toString() : m_familyOverride;
         m_large = buildFont(style(m_cfg, u"large"_s), family, m_scale);
         m_medium = buildFont(style(m_cfg, u"medium"_s), family, m_scale);
         m_small = buildFont(style(m_cfg, u"small"_s), family, m_scale);
@@ -187,7 +198,19 @@ FontTokens::FontTokens(QObject* parent)
     , m_body(new FontStyle(this))
     , m_label(new FontStyle(this))
     , m_mono(new FontStyle(this))
-    , m_icon(new IconFontStyle(this)) {}
+    , m_icon(new IconFontStyle(this)) {
+    // Keep the launcher choice separate from the user's declarative settings.
+    const auto path = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation)
+        + u"/caelestia/desktop-font.json"_s;
+    auto* file = new settings::SettingsFile(true, path, this);
+    connect(file, &settings::SettingsFile::changed, this, [this, file] {
+        m_desktopFamily = file->read().value_or(QJsonValue{}).toObject().value(u"family"_s).toString();
+        for (auto* style : { m_headline, m_title, m_body, m_label })
+            style->setFamilyOverride(m_desktopFamily);
+        rebuildClock();
+    });
+    file->load();
+}
 
 FontStyle* FontTokens::headline() const {
     return m_headline;
@@ -269,7 +292,7 @@ void FontTokens::rebuildScale() {
 void FontTokens::rebuildClock() {
     QFont f;
     if (m_font)
-        f.setFamily(m_font->clock());
+        f.setFamily(m_desktopFamily.isEmpty() ? m_font->clock() : m_desktopFamily);
     m_clock = std::move(f);
     emit clockChanged();
 }

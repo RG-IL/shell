@@ -11,10 +11,8 @@ from xml.sax.saxutils import escape
 
 config = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
 state = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state") / "caelestia"
-shell = (config / "caelestia/shell.json").resolve()
+selection = state / "desktop-font.json"
 alias = config / "fontconfig/conf.d/40-caelestia-font.conf"
-backup = state / "original-font.json"
-roles = ("headline", "title", "body", "label")
 
 
 def families():
@@ -36,88 +34,67 @@ def write(path, text):
             Path(tmp.name).unlink(missing_ok=True)
 
 
-def read_fonts(data):
-    font = data.get("appearance", {}).get("font", {})
-    return {role: font.get(role, {}).get("family") for role in roles} | {"clock": font.get("clock")}
-
-
-def set_fonts(data, values):
-    appearance = data.setdefault("appearance", {})
-    font = appearance.setdefault("font", {})
-    for role in roles:
-        if values[role]:
-            font.setdefault(role, {})["family"] = values[role]
-        elif role in font:
-            font[role].pop("family", None)
-            if not font[role]:
-                del font[role]
-    if values["clock"]:
-        font["clock"] = values["clock"]
-    else:
-        font.pop("clock", None)
-    if not font:
-        del appearance["font"]
-    if not appearance:
-        del data["appearance"]
+def read_selection():
+    return json.loads(selection.read_text()) if selection.exists() else {}
 
 
 def apply(family, settings):
     import gi
     gi.require_version("Pango", "1.0")
     from gi.repository import Gio, Pango
-    original = shell.read_text() if shell.exists() else "{}"
-    data = json.loads(original)
-    gtk = settings.get_string("font-name")
+
+    saved = read_selection()
     previous = alias.read_text() if alias.exists() else None
+    if not saved and previous is not None:
+        raise ValueError(f"An existing font rule needs review at {alias}")
+    if not settings.is_writable("font-name"):
+        raise ValueError("GTK font settings are locked.")
+    gtk_value = settings.get_user_value("font-name")
+    original = gtk_value.unpack() if gtk_value is not None else None
     if family:
         if family not in families():
             raise ValueError("This font is no longer installed.")
-        if not backup.exists():
-            if previous is not None:
-                raise ValueError(f"An existing font rule needs review at {alias}")
-            write(backup, json.dumps({"gtk": gtk, "shell": read_fonts(data)}))
-        desc = Pango.FontDescription.from_string(gtk)
+        desc = Pango.FontDescription.from_string(settings.get_string("font-name"))
         desc.set_family(family)
         gtk_name = desc.to_string()
-        set_fonts(data, dict.fromkeys((*roles, "clock"), family))
         rule = ('<fontconfig><alias binding="strong"><family>sans-serif</family>'
                 f'<prefer><family>{escape(family)}</family></prefer></alias></fontconfig>\n')
+    elif saved:
+        gtk_name, rule = saved["originalGtk"], None
     else:
-        saved = json.loads(backup.read_text())
-        set_fonts(data, saved["shell"])
-        gtk_name, rule = saved["gtk"], None
+        return
 
-    if not settings.is_writable("font-name") or (shell.read_text() if shell.exists() else "{}") != original:
-        raise ValueError("Settings changed or are locked. Reopen the picker and try again.")
     try:
         if rule:
             write(alias, rule)
         else:
             alias.unlink(missing_ok=True)
-        if not settings.set_string("font-name", gtk_name):
+        if gtk_name is None:
+            settings.reset("font-name")
+        elif not settings.set_string("font-name", gtk_name):
             raise ValueError("GTK refused the font change.")
         Gio.Settings.sync()
-        text = json.dumps(data, ensure_ascii=False, indent=4)
-        # Keep Qt's multi-line empty arrays when updating a Qt-written config.
-        if re.search(r": \[\n +\]", original):
-            text = re.sub(r'^( +)(.*: )\[\](?=,?$)', r'\1\2[\n\1]', text, flags=re.M)
-        write(shell, text + "\n")
+        if family:
+            write(selection, json.dumps({"family": family, "originalGtk": saved.get("originalGtk", original)}))
+        else:
+            selection.unlink()
     except Exception:
         if previous is None:
             alias.unlink(missing_ok=True)
         else:
             write(alias, previous)
-        settings.set_string("font-name", gtk)
+        if gtk_value is None:
+            settings.reset("font-name")
+        else:
+            settings.set_value("font-name", gtk_value)
         Gio.Settings.sync()
         raise
-    if not family:
-        backup.unlink()
 
 
 def main(args):
     if args == ["list"]:
-        current = read_fonts(json.loads(shell.read_text()))["body"] if shell.exists() else None
-        print(json.dumps({"current": current, "restore": backup.is_file(), "families": families()}))
+        current = read_selection().get("family")
+        print(json.dumps({"current": current, "restore": bool(current), "families": families()}))
         return
     if args != ["restore"] and not (len(args) == 2 and args[0] == "set" and args[1]):
         raise ValueError("Expected list, set FAMILY or restore")

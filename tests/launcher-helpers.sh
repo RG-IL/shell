@@ -203,25 +203,31 @@ from unittest.mock import patch
 helper = runpy.run_path(sys.argv[1])
 settings = Gio.Settings.new("org.gnome.desktop.interface")
 settings.set_string("font-name", "Original 11")
-shell = helper["shell"]
+shell = helper["config"] / "caelestia/shell.json"
 shell.parent.mkdir(parents=True, exist_ok=True)
 original = {"body": {"family": "Original", "large": {"size": 20}}, "mono": {"family": "Fixed"}, "clock": "Clock"}
 shell.write_text(json.dumps({"appearance": {"font": original}}))
 apply = helper["apply"]
 with patch.dict(apply.__globals__, families=lambda: ["New Sans", "A & B"]):
+    before = shell.read_bytes()
     apply("New Sans", settings)
     assert settings.get_string("font-name") == "New Sans 11"
     apply("A & B", settings)
     assert "A &amp; B" in helper["alias"].read_text()
     data = json.loads(shell.read_text())
-    assert data["appearance"]["font"]["body"] == {"family": "A & B", "large": {"size": 20}}
+    assert shell.read_bytes() == before
+    assert helper["read_selection"]()["family"] == "A & B"
     assert data["appearance"]["font"]["mono"] == original["mono"]
     data["launcher"] = {"maxShown": 8}
     shell.write_text(json.dumps(data))
     apply(None, settings)
     assert settings.get_string("font-name") == "Original 11"
     assert json.loads(shell.read_text()) == {"appearance": {"font": original}, "launcher": {"maxShown": 8}}
-    assert not helper["alias"].exists() and not helper["backup"].exists()
+    assert not helper["alias"].exists() and not helper["selection"].exists()
+    settings.reset("font-name")
+    apply("New Sans", settings)
+    apply(None, settings)
+    assert settings.get_user_value("font-name") is None
     try:
         apply("Unavailable", settings)
     except ValueError:

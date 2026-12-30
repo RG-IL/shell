@@ -270,7 +270,9 @@ Open **Style → System Font** and type a family name. Each row previews the fon
 Press Enter or click to apply it to shell text, the clock, GTK and the Fontconfig
 sans-serif default. Some apps read their fonts only at startup. Fixed-width,
 workspace and icon fonts are preserved. Search for **Restore original fonts**
-to return to the settings saved before the first change.
+to restore the previous GTK setting and the configured shell fonts. The picker
+stores its choice in `$XDG_STATE_HOME/caelestia/desktop-font.json` (normally
+under `~/.local/state`) and leaves `shell.json` untouched.
 
 Requires Fontconfig, Python with PyGObject and Pango, and the GNOME desktop
 interface settings schema.
