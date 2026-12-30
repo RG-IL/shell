@@ -89,6 +89,20 @@ function shellQuote(value) {
     return `'${String(value ?? "").replace(/'/g, "'\\''")}'`;
 }
 
+// Match specific variants before the broader family names.
+function fontIcon(family) {
+    if (/CJK|Sinhala|Arabic|Hebrew|Devanagari/i.test(family)) return "translate";
+    if (/Math/i.test(family)) return "functions";
+    if (/Pixel|Arcade|Retro/i.test(family)) return "sports_esports";
+    if (/Script|Handwrit|Cursive|Brush/i.test(family)) return "draw";
+    if (/Propo/i.test(family)) return "format_letter_spacing";
+    if (/Mono|Code|Console/i.test(family)) return "terminal";
+    if (/Nerd Font/i.test(family)) return "data_object";
+    if (/Serif|Roman|Bookman/i.test(family)) return "auto_stories";
+    if (/Sans|Gothic/i.test(family)) return "text_fields";
+    return "gesture";
+}
+
 function fontRows(data, query) {
     if (!data)
         return [{ label: "Loading fonts…", disabled: true }];
@@ -97,7 +111,7 @@ function fontRows(data, query) {
         if (!family.toLowerCase().includes(query))
             continue;
         const checked = family === data.current;
-        const row = { type: "font", label: family, family, checked, icon: "font_download" };
+        const row = { type: "font", label: family, family, checked, icon: fontIcon(family) };
         if (checked)
             rows.unshift(row);
         else

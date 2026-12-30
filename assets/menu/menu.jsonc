@@ -70,7 +70,7 @@
   // Style
   "style.theme": { "icon": "palette", "label": "Theme", "aliases": ["scheme", "schemes", "themes"], "provider": "schemes" },
   "style.background": { "icon": "", "label": "Background", "aliases": ["wallpaper", "wallpapers"], "provider": "wallpapers" },
-  "style.font": { "icon": "font_download", "label": "System Font", "aliases": ["typeface", "typography", "fonts"], "provider": "fonts" },
+  "style.font": { "icon": "ink_pen", "label": "System Font", "aliases": ["typeface", "typography", "fonts"], "provider": "fonts" },
   "style.random": { "icon": "casino", "label": "Random Wallpaper", "internal": "wallpaper-random" },
   "style.light": { "icon": "light_mode", "label": "Light Mode", "internal": "mode-light" },
   "style.dark": { "icon": "dark_mode", "label": "Dark Mode", "internal": "mode-dark" },

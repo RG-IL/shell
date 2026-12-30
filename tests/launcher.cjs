@@ -153,6 +153,10 @@ test("capture actions use CLI 2 and stopping cannot start a recording", () => {
 test("system font rows are searchable, prioritize the current family and expose restore only after a change", () => {
     const tree = menu.parseJsonc(fs.readFileSync(__dirname + "/../assets/menu/menu.jsonc", "utf8"));
     assert.equal(tree["style.font"].provider, "fonts");
+    assert.equal(tree["style.font"].icon, "ink_pen");
+    assert.equal(menu.fontIcon("Noto Sans Mono"), "terminal");
+    assert.equal(menu.fontIcon("Noto Sans CJK JP"), "translate");
+    assert.equal(menu.fontIcon("Liberation Serif"), "auto_stories");
     assert.ok(menu.canOpenRoute(tree, "style/font", {}));
     const data = {families: ["Adwaita Sans", "Rubik"], current: "Rubik", restore: false};
     assert.equal(menu.fontRows(null, "")[0].disabled, true);
