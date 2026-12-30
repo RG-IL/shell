@@ -48,6 +48,8 @@ StyledListView {
         }
 
         if (row.type === "internal") {
+            if (MenuService.accessible(row.id) && PowerActions.request(root.screenState, [row.internal]))
+                return;
             if (row.internal === "reminder-set") {
                 root.navigation.text = root.navigation.menuStart + "@remind ";
                 return;

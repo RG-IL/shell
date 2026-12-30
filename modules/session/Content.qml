@@ -9,6 +9,7 @@ import Caelestia.Services
 import qs.components
 import qs.components.controls
 import qs.utils
+import qs.modules.launcher.services
 
 Column {
     id: root
@@ -90,6 +91,8 @@ Column {
         required property list<string> command
 
         function exec(): void {
+            if (PowerActions.request(root.screenState, command))
+                return;
             if (!SessionManager.exec(command))
                 Quickshell.execDetached(command);
         }

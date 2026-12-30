@@ -35,7 +35,11 @@ Item {
         return Tr.tr("Type \"%1\" for commands").arg(GlobalConfig.launcher.actionPrefix);
     }
     readonly property var currentList: showMenu ? menuList.item : showWallpapers ? wallpaperList.item : showPicker ? pickerList.item : showClipboard ? clipboardList.item : appList.item // Can be a ListView, PathView or PickerList, so can't type properly
-    property string animState: navigation.view
+    property string animState: content.confirmingPower ? "power" : navigation.view
+
+    function moveBlocker(delta: int): void {
+        powerList.item?.moveSelection(delta);
+    }
 
     // Kept so the picker doesn't lose its source while fading out
     property var lastPicker
@@ -52,6 +56,20 @@ Item {
     }
 
     states: [
+        State {
+            name: "power"
+
+            PropertyChanges {
+                root.implicitWidth: root.Tokens.sizes.launcher.itemWidth
+                root.implicitHeight: Math.min(root.maxHeight, powerList.implicitHeight)
+                powerList.active: true
+            }
+
+            AnchorChanges {
+                anchors.left: root.parent.left
+                anchors.right: root.parent.right
+            }
+        },
         State {
             name: "menu"
 
@@ -136,6 +154,17 @@ Item {
                 to: 1
                 type: Anim.DefaultEffects
             }
+        }
+    }
+
+    Loader {
+        id: powerList
+
+        active: false
+        anchors.fill: parent
+
+        sourceComponent: PowerPrompt {
+            maxHeight: root.maxHeight
         }
     }
 

@@ -32,10 +32,25 @@ Item {
             l.incrementCurrentIndex();
     }
 
+    function leavePower(): void {
+        const session = PowerActions.fromSession;
+        PowerActions.clear();
+        if (session) {
+            root.screenState.launcher = false;
+            root.screenState.session = true;
+        } else {
+            root.navigation.text = list.showMenu ? root.navigation.menuStart : root.navigation.actionPrefix;
+        }
+    }
+
     // Vertical movement across every list kind: the picker grid walks its own
     // layout, the menu list steps over separators and disabled rows, and the
     // stock lists use the standard index changers.
     function moveVertical(delta: int): void {
+        if (root.confirmingPower) {
+            list.moveBlocker(delta);
+            return;
+        }
         if (list.showPicker) {
             list.currentList?.move(delta > 0 ? "down" : "up");
             return;
@@ -57,6 +72,7 @@ Item {
             list.currentList?.incrementCurrentIndex();
     }
 
+    readonly property bool confirmingPower: PowerActions.owner === screenState && PowerActions.blockers.length > 0
     readonly property bool chatting: /^ai:/i.test(navigation.text) || navigation.action === "ai"
 
     readonly property int chatPadding: chat.item?.compact ? Tokens.padding.medium : padding
@@ -116,18 +132,39 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: root.padding
-        anchors.bottomMargin: CUtils.clamp(root.padding - Config.border.thickness, 0, root.padding)
+        // The list and drawer height both follow this edge as the query slides away.
+        readonly property real inset: CUtils.clamp(root.padding - Config.border.thickness, 0, root.padding)
+        property real reveal: root.confirmingPower ? 0 : 1
+        anchors.bottomMargin: (height + inset) * reveal - height
+        opacity: reveal
+        readOnly: root.confirmingPower
+
+        Behavior on reveal {
+            enabled: root.screenState.launcher
+            Anim {}
+        }
+
+        // Keep the outgoing results stable while the empty field slides away.
+        onReadOnlyChanged: if (readOnly)
+            clear()
 
         topPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
         bottomPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
 
         placeholderText: list.hintText
         crumbText: list.showMenu ? MenuService.breadcrumb(root.navigation.route, root.navigation.showKeybindings, root.navigation.bindingCategory) : ""
-        onTextChanged: if (root.navigation.text !== text)
+        onTextChanged: if (!root.confirmingPower && root.navigation.text !== text)
             root.navigation.text = text
-        onCrumbClicked: root.navigation.back()
+        onCrumbClicked: {
+            if (root.confirmingPower)
+                root.leavePower();
+            else
+                root.navigation.back();
+        }
 
         onAccepted: {
+            if (root.confirmingPower || list.state === "power")
+                return;
             if (list.showPicker) {
                 list.currentList?.activate(false);
                 return;
@@ -160,7 +197,9 @@ Item {
 
         // Only steal left/right from the text cursor when browsing a picker
         Keys.onLeftPressed: event => {
-            if (list.showPicker)
+            if (root.confirmingPower)
+                root.leavePower();
+            else if (list.showPicker)
                 root.move("left");
             else
                 event.accepted = false;
@@ -175,6 +214,17 @@ Item {
         Keys.onEscapePressed: root.screenState.launcher = false
 
         Keys.onPressed: event => {
+            if (root.confirmingPower) {
+                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                    if (!event.isAutoRepeat && list.state === "power")
+                        PowerActions.confirm();
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_Backspace) {
+                    root.leavePower();
+                    event.accepted = true;
+                }
+                return;
+            }
             if (event.key === Qt.Key_Backspace && !event.modifiers && root.navigation.escapeAction()) {
                 event.accepted = true;
                 return;
@@ -279,13 +329,15 @@ Item {
         }
 
         Component.onCompleted: {
-            text = root.navigation.text;
+            text = root.confirmingPower ? "" : root.navigation.text;
             if (!root.chatting)
                 forceActiveFocus();
         }
 
         Connections {
             function onTextChanged(): void {
+                if (root.confirmingPower)
+                    PowerActions.clear();
                 if (search.text !== root.navigation.text)
                     search.text = root.navigation.text;
             }

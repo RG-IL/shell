@@ -56,6 +56,8 @@ Searcher {
                 list.screenState.launcher = false;
                 InternalIpc.call(command[1], command[2], command.slice(3));
             } else {
+                if (PowerActions.request(list.screenState, command))
+                    return;
                 list.screenState.launcher = false;
                 if (!SessionManager.exec(command))
                     Quickshell.execDetached(command);

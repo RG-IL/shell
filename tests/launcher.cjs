@@ -189,3 +189,33 @@ test("a rejected open cancels an earlier request waiting on guards", () => {
     assert.equal(root.pendingMenu, null);
     assert.equal(menuTimeout.running, false);
 });
+
+test("power prompts separate sleep and shutdown blockers and resolve application icons", () => {
+    const power = load("PowerModel");
+    const agent = {who: "T3 Code", comm: "systemd-inhibit", what: "idle:sleep", mode: "block"};
+    const editor = {who: "Editor", what: "shutdown", mode: "block-weak"};
+    const locks = [agent, editor, {what: "sleep", mode: "delay"}, {what: "idle", mode: "block"}];
+    assert.deepEqual(power.filterBlockers(locks, "hibernate"), [agent]);
+    assert.deepEqual(power.filterBlockers(locks, "reboot"), [editor]);
+    assert.equal(power.desktopFor(agent, [{id: "t3code", icon: "t3code"}]).icon, "t3code");
+    assert.equal(power.verb(["systemctl", "suspend"]), "suspend");
+    assert.equal(power.verb(["custom", "shutdown"]), "");
+});
+
+test("background blockers match tray identities even without a desktop entry", () => {
+    const power = load("PowerModel");
+    const tray = [{id: "T3 Code Beta_status_icon_1", title: ""}, {id: "sync", title: "File Sync"}];
+    assert.equal(power.trayFor({who: "T3 Code", comm: "systemd-inhibit"}, tray), tray[0]);
+    assert.equal(power.trayFor({comm: "file-sync"}, tray), tray[1]);
+    assert.equal(power.trayFor({who: "T3"}, tray), null);
+});
+
+test("a tray icon does not imply the blocker has no open window", () => {
+    const power = load("PowerModel");
+    const agent = {who: "T3 Code", comm: "systemd-inhibit", pid: 123};
+    const app = power.desktopFor(agent, [{name: "T3 Code", startupClass: "com.t3tools.T3Code"}]);
+    const window = {class: "com.t3tools.T3Code", pid: 456, mapped: true, workspace: {id: 2}};
+    assert.equal(power.hasWindow(agent, app, [window]), true);
+    assert.equal(power.hasWindow(agent, app, [{...window, mapped: false}]), false);
+    assert.equal(power.hasWindow(agent, app, [{class: "editor"}]), false);
+});
