@@ -62,7 +62,11 @@ Singleton {
             check.running = true;
     }
 
-    function checked(current: var): void {
+    function checked(result: var): void {
+        if (result.action !== root.action && !(root.action === "suspend-then-hibernate" && result.action === "suspend"))
+            throw new Error("Unexpected power action");
+        const current = PowerModel.filterBlockers(result.items, result.action);
+        root.action = result.action;
         const screen = root.owner;
         if (!screen)
             return;
@@ -77,11 +81,11 @@ Singleton {
         }
         root.clear();
         screen.launcher = false;
-        if (!forced && root.action === "suspend-then-hibernate") {
-            SessionManager.suspendThenHibernate();
+        if (!forced) {
+            SessionManager.exec([result.action]);
             return;
         }
-        execute.command = ["systemctl", "--check-inhibitors=" + (forced ? "no" : "yes"), root.action];
+        execute.command = ["systemctl", "-i", result.action];
         execute.running = true;
     }
 
@@ -95,15 +99,15 @@ Singleton {
 
     Process {
         id: check
-        command: ["systemd-inhibit", "--list", "--json=short", "--no-pager"]
+        command: [Quickshell.shellPath("assets/menu/bin/menu-inhibitors"), root.action]
         stdout: StdioCollector { id: result }
         onExited: code => {
             if (!root.owner)
                 return;
             try {
                 if (code !== 0)
-                    throw new Error("systemd-inhibit failed");
-                root.checked(PowerModel.filterBlockers(JSON.parse(result.text), root.action));
+                    throw new Error("Could not read logind inhibitors");
+                root.checked(JSON.parse(result.text));
             } catch (error) {
                 root.clear();
                 Toaster.toast("Could not check blockers", String(error), "error");

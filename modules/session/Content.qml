@@ -91,7 +91,7 @@ Column {
         required property list<string> command
 
         function exec(): void {
-            if (PowerActions.request(root.screenState, command))
+            if (Config.launcher.enabled && PowerActions.request(root.screenState, command))
                 return;
             if (!SessionManager.exec(command))
                 Quickshell.execDetached(command);

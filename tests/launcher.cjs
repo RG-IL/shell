@@ -219,3 +219,39 @@ test("a tray icon does not imply the blocker has no open window", () => {
     assert.equal(power.hasWindow(agent, app, [{...window, mapped: false}]), false);
     assert.equal(power.hasWindow(agent, app, [{class: "editor"}]), false);
 });
+
+test("disabled launcher leaves session power commands with the native handler", () => {
+    const source = fs.readFileSync(__dirname + "/../modules/session/Content.qml", "utf8");
+    const body = source.match(/function exec\(\): void \{([\s\S]*?)\n        \}/)[1];
+    const calls = [];
+    vm.runInNewContext("(function() {" + body + "})()", {
+        Config: {launcher: {enabled: false}}, command: ["suspend"],
+        SessionManager: {exec(command) { calls.push(...command); return true; }}
+    });
+    assert.deepEqual(calls, ["suspend"]);
+});
+
+test("power checks use the resolved action and require confirmation for changed blockers", () => {
+    const source = fs.readFileSync(__dirname + "/../modules/launcher/services/PowerActions.qml", "utf8");
+    const body = source.match(/function checked\(result: var\): void \{([\s\S]*?)\n    \}/)[1];
+    const execute = {};
+    const calls = [];
+    const root = {owner: {launcher: true}, blockers: [], action: "suspend-then-hibernate", clear() { this.owner = null; }};
+    const checked = vm.runInNewContext("(function(result) {" + body + "})", {
+        root, execute, PowerModel: load("PowerModel"), SessionManager: {exec(command) { calls.push(...command); }}
+    });
+    assert.throws(() => checked({action: "poweroff", items: []}));
+    assert.throws(() => checked({action: "suspend", items: null}));
+    checked({action: "suspend", items: []});
+    assert.deepEqual(calls, ["suspend"]);
+    root.owner = {launcher: true};
+    root.action = "suspend-then-hibernate";
+    const blocked = pid => checked({action: "suspend", items: [{mode: "block", what: "sleep", pid}]});
+    blocked(1);
+    blocked(2);
+    assert.equal(execute.running, undefined);
+    blocked(2);
+    assert.equal(execute.running, true);
+    assert.deepEqual([...execute.command], ["systemctl", "-i", "suspend"]);
+    assert.deepEqual(calls, ["suspend"]);
+});
