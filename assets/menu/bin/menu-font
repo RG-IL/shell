@@ -11,6 +11,8 @@ from xml.sax.saxutils import escape
 
 config = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
 state = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state") / "caelestia"
+legacy = state / "original-font.json"
+shell = (config / "caelestia/shell.json").resolve()
 selection = state / "desktop-font.json"
 alias = config / "fontconfig/conf.d/40-caelestia-font.conf"
 
@@ -34,8 +36,54 @@ def write(path, text):
             Path(tmp.name).unlink(missing_ok=True)
 
 
+def font_rule(family):
+    return ('<fontconfig><alias binding="strong"><family>sans-serif</family>'
+            f'<prefer><family>{escape(family)}</family></prefer></alias></fontconfig>\n')
+
+
 def read_selection():
-    return json.loads(selection.read_text()) if selection.exists() else {}
+    if selection.exists():
+        return json.loads(selection.read_text())
+    if not (legacy.is_file() and shell.is_file() and alias.is_file()) or alias.is_symlink():
+        return {}
+
+    # The original picker wrote the same family to all five shell roles.
+    backup = json.loads(legacy.read_text())
+    before = shell.read_text()
+    data = json.loads(before)
+    roles = ("headline", "title", "body", "label")
+    try:
+        font = data["appearance"]["font"]
+        family = font["clock"]
+        old = backup["shell"]
+        if (not isinstance(family, str) or not family or not isinstance(backup["gtk"], str)
+                or set(old) != {*roles, "clock"}
+                or any(v is not None and not isinstance(v, str) for v in old.values())
+                or any(font[r]["family"] != family for r in roles)
+                or alias.read_text() != font_rule(family)):
+            return {}
+    except (KeyError, TypeError, AttributeError):
+        return {}
+
+    for role in roles:
+        if old[role] is None:
+            del font[role]["family"]
+            if not font[role]:
+                del font[role]
+        else:
+            font[role]["family"] = old[role]
+    if old["clock"] is None:
+        del font["clock"]
+    else:
+        font["clock"] = old["clock"]
+    if not font:
+        del data["appearance"]["font"]
+    if not data["appearance"]:
+        del data["appearance"]
+    restored = json.dumps(data, ensure_ascii=False, indent=4) + "\n"
+    if re.search(r": \[\n +\]", before):
+        restored = re.sub(r'^( +)(.*: )\[\](?=,?$)', r'\1\2[\n\1]', restored, flags=re.M)
+    return {"family": family, "originalGtk": backup["gtk"], "migration": (before, restored)}
 
 
 def apply(family, settings):
@@ -45,7 +93,8 @@ def apply(family, settings):
 
     saved = read_selection()
     previous = alias.read_text() if alias.exists() else None
-    if not saved and previous is not None:
+    migration = saved.get("migration")
+    if alias.is_symlink() or (previous is not None and (not saved or previous != font_rule(saved["family"]))):
         raise ValueError(f"An existing font rule needs review at {alias}")
     if not settings.is_writable("font-name"):
         raise ValueError("GTK font settings are locked.")
@@ -57,13 +106,13 @@ def apply(family, settings):
         desc = Pango.FontDescription.from_string(settings.get_string("font-name"))
         desc.set_family(family)
         gtk_name = desc.to_string()
-        rule = ('<fontconfig><alias binding="strong"><family>sans-serif</family>'
-                f'<prefer><family>{escape(family)}</family></prefer></alias></fontconfig>\n')
+        rule = font_rule(family)
     elif saved:
         gtk_name, rule = saved["originalGtk"], None
     else:
         return
 
+    migrated = False
     try:
         if rule:
             write(alias, rule)
@@ -74,11 +123,21 @@ def apply(family, settings):
         elif not settings.set_string("font-name", gtk_name):
             raise ValueError("GTK refused the font change.")
         Gio.Settings.sync()
+        if migration:
+            if shell.read_text() != migration[0]:
+                raise ValueError("Shell settings changed. Reopen the picker and try again.")
+            write(shell, migration[1])
+            migrated = True
         if family:
             write(selection, json.dumps({"family": family, "originalGtk": saved.get("originalGtk", original)}))
         else:
-            selection.unlink()
+            selection.unlink(missing_ok=True)
+        if migration:
+            legacy.unlink()
     except Exception:
+        if migrated and shell.read_text() == migration[1]:
+            write(shell, migration[0])
+            selection.unlink(missing_ok=True)
         if previous is None:
             alias.unlink(missing_ok=True)
         else:

@@ -234,5 +234,40 @@ with patch.dict(apply.__globals__, families=lambda: ["New Sans", "A & B"]):
         pass
     else:
         raise AssertionError("accepted a missing font")
+    # Upgrade from the original picker, either via Restore or another selection.
+    for next_font in (None, "A & B"):
+        data = {"appearance": {"font": original}, "launcher": {"maxShown": 8}}
+        shell.write_text(json.dumps(data))
+        chosen = json.loads(shell.read_text())
+        font = chosen["appearance"]["font"]
+        roles = ("body", "title", "label", "headline")
+        old = {r: font.get(r, {}).get("family") for r in roles}
+        old["clock"] = font["clock"]
+        helper["legacy"].write_text(json.dumps({"shell": old, "gtk": "Former 12"}))
+        for role in roles:
+            font.setdefault(role, {})["family"] = "New Sans"
+        font["clock"] = "New Sans"
+        shell.write_text(json.dumps(chosen))
+        settings.set_string("font-name", "New Sans 12")
+        helper["alias"].write_text("unrelated rule")
+        assert not helper["read_selection"]()
+        try:
+            apply(next_font, settings)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("accepted an unrelated rule")
+        assert helper["alias"].read_text() == "unrelated rule"
+        helper["alias"].write_text(helper["font_rule"]("New Sans"))
+        assert helper["read_selection"]()["family"] == "New Sans"
+        assert json.loads(shell.read_text()) == chosen
+        apply(next_font, settings)
+        assert not helper["legacy"].exists()
+        assert json.loads(shell.read_text()) == data
+        if next_font:
+            assert helper["read_selection"]()["family"] == next_font
+            apply(None, settings)
+        assert settings.get_string("font-name") == "Former 12"
+        assert not helper["alias"].exists()
 PY
 echo 'Launcher helper tests passed'
