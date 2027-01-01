@@ -271,27 +271,4 @@ with patch.dict(apply.__globals__, families=lambda: ["New Sans", "A & B"]):
         assert not helper["alias"].exists()
 PY
 
-python3 - "$bin/menu-inhibitors" <<'PY'
-from gi.repository import GLib
-import runpy
-import sys
-from unittest.mock import Mock
-
-inspect = runpy.run_path(sys.argv[1])["inspect"]
-bus = Mock()
-empty = GLib.Variant("(a(ssssuu))", ([],))
-for capability in ("yes", "challenge", "no", "na"):
-    bus.call_sync.side_effect = [GLib.Variant("(s)", (capability,)), empty]
-    verb = "suspend-then-hibernate" if capability in ("yes", "challenge") else "suspend"
-    assert inspect(bus, "suspend-then-hibernate") == {"action": verb, "items": []}
-bus.call_sync.side_effect = [GLib.Variant("(a(ssssuu))", ([("sleep", "Player", "Playing", "block", 1000, 0)],))]
-assert inspect(bus, "suspend")["items"][0]["who"] == "Player"
-bus.call_sync.side_effect = GLib.Error("unavailable")
-try:
-    inspect(bus, "poweroff")
-except GLib.Error:
-    pass
-else:
-    raise AssertionError("a failed query was treated as an empty list")
-PY
 echo 'Launcher helper tests passed'

@@ -1,11 +1,13 @@
 #include "sessionmanager.hpp"
 
+#include <qdbusargument.h>
 #include <qdbusconnection.h>
 #include <qdbuserror.h>
 #include <qdbusmessage.h>
 #include <qdbuspendingcall.h>
 #include <qdbuspendingreply.h>
 #include <qdbusreply.h>
+#include <qfile.h>
 #include <qloggingcategory.h>
 
 #include "core/toaster.hpp"
@@ -177,10 +179,52 @@ bool SessionManager::queryHibernateAvailable() {
     return false;
 }
 
+void SessionManager::checkInhibitors(QString action) {
+    auto bus = getSystemBus();
+    if (!bus) {
+        emit inhibitorsChecked(action, {}, mark(u"System bus unavailable"_s));
+        return;
+    }
+    if (action == u"suspend-then-hibernate" && !queryHibernateAvailable())
+        action = u"suspend"_s;
+
+    const auto msg = QDBusMessage::createMethodCall(k_loginService, k_loginPath, k_loginIface, u"ListInhibitors"_s);
+    auto* watcher = new QDBusPendingCallWatcher(bus->asyncCall(msg), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, action](QDBusPendingCallWatcher* pending) {
+        const auto reply = pending->reply();
+        pending->deleteLater();
+        if (reply.type() == QDBusMessage::ErrorMessage || reply.signature() != u"a(ssssuu)") {
+            emit inhibitorsChecked(action, {},
+                reply.errorMessage().isEmpty() ? mark(u"Invalid inhibitor response"_s) : reply.errorMessage());
+            return;
+        }
+
+        QVariantList items;
+        const auto locks = reply.arguments().first().value<QDBusArgument>();
+        locks.beginArray();
+        while (!locks.atEnd()) {
+            QString what, who, why, mode;
+            uint uid, pid;
+            locks.beginStructure();
+            locks >> what >> who >> why >> mode >> uid >> pid;
+            locks.endStructure();
+            QFile file(u"/proc/%1/comm"_s.arg(pid));
+            const auto comm = file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readLine()).trimmed() : QString();
+            items.append(QVariantMap{ { u"what"_s, what }, { u"who"_s, who }, { u"why"_s, why }, { u"mode"_s, mode },
+                { u"uid"_s, uid }, { u"pid"_s, pid }, { u"comm"_s, comm } });
+        }
+        locks.endArray();
+        emit inhibitorsChecked(action, items, {});
+    });
+}
+
 void SessionManager::call(const QString& path, const QString& iface, const QString& method, const QVariantList& args) {
     auto bus = getSystemBus();
-    if (!bus)
+    if (!bus) {
+        Toaster::instance()->toast(
+            mark(u"Session action failed"_s), mark(u"System bus unavailable"_s), u"error"_s, Toast::Type::Error);
         return;
+    }
 
     auto msg = QDBusMessage::createMethodCall(k_loginService, path, iface, method);
     msg.setArguments(args);
@@ -188,8 +232,11 @@ void SessionManager::call(const QString& path, const QString& iface, const QStri
     const auto* watcher = new QDBusPendingCallWatcher(bus->asyncCall(msg), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [method](QDBusPendingCallWatcher* self) {
         const QDBusPendingReply<> reply = *self;
-        if (reply.isError())
+        if (reply.isError()) {
             qCWarning(lcSessionManager) << "Call to" << method << "failed:" << reply.error().message();
+            Toaster::instance()->toast(mark(u"Session action failed"_s), method + u": "_s + reply.error().message(),
+                u"error"_s, Toast::Type::Error);
+        }
         self->deleteLater();
     });
     // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks) watcher is parented and self-deletes

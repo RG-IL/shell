@@ -31,9 +31,11 @@ public:
     Q_INVOKABLE void poweroff();
     Q_INVOKABLE void reboot();
 
+    Q_INVOKABLE void checkInhibitors(QString action);
     Q_INVOKABLE bool exec(const QStringList& command);
 
 signals:
+    void inhibitorsChecked(const QString& action, const QVariantList& items, const QString& error);
     void lockedChanged();
     void aboutToSleep();
     void resumed();

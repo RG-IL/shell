@@ -15,6 +15,7 @@ Singleton {
     id: root
 
     property ScreenState owner
+    property bool checking
     property bool fromSession
     property string action
     property var blockers: []
@@ -43,12 +44,12 @@ Singleton {
         const verb = PowerModel.verb(command);
         if (!verb || !screen.navigation.menuAvailable)
             return false;
-        if (check.running || execute.running || root.owner)
+        if (root.checking || execute.running || root.owner)
             return true;
         root.fromSession = screen.session && !screen.launcher;
         root.action = verb;
         root.owner = screen;
-        check.running = true;
+        root.startCheck();
         return true;
     }
 
@@ -58,8 +59,8 @@ Singleton {
     }
 
     function confirm(): void {
-        if (root.owner && root.blockers.length && !check.running)
-            check.running = true;
+        if (root.owner && root.blockers.length && !root.checking)
+            root.startCheck();
     }
 
     function checked(result: var): void {
@@ -97,20 +98,27 @@ Singleton {
         }
     }
 
-    Process {
-        id: check
-        command: [Quickshell.shellPath("assets/menu/bin/menu-inhibitors"), root.action]
-        stdout: StdioCollector { id: result }
-        onExited: code => {
+    function startCheck(): void {
+        root.checking = true;
+        SessionManager.checkInhibitors(root.action);
+    }
+
+    Connections {
+        target: SessionManager
+
+        function onInhibitorsChecked(action: string, items: var, error: string): void {
+            if (!root.checking)
+                return;
+            root.checking = false;
             if (!root.owner)
                 return;
             try {
-                if (code !== 0)
-                    throw new Error("Could not read logind inhibitors");
-                root.checked(JSON.parse(result.text));
-            } catch (error) {
+                if (error)
+                    throw new Error(error);
+                root.checked({ action, items });
+            } catch (err) {
                 root.clear();
-                Toaster.toast("Could not check blockers", String(error), "error");
+                Toaster.toast("Could not check blockers", String(err), "error");
             }
         }
     }
